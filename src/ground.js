@@ -8,6 +8,7 @@ const asphalt = '#565863', concrete = '#d8cdb8', line = '#fbf3df', grass = '#86a
 const paving = { rough: 0.9, b: 0.03 }
 const flock = { rough: 1, b: 0.03 }
 const [quayWest, quayEast] = [river.x - river.half, river.x + river.half]
+const table = -2.4 // how far below the sidewalks it is
 
 // A lawn, a square or a building plot, by its west, east, north and south side.
 const plot = (p, [x0, x1, z0, z1], color, o = flock, high = 0.06) => p.slab([x1 - x0, high, z1 - z0, 0.35], [(x0 + x1) / 2, 0, (z0 + z1) / 2], color, o)
@@ -103,8 +104,7 @@ function water(p) {
 
 // Things left on the table by whoever paints the model. They show how small the city is.
 function tools(p) {
-  const y = -3
-  const lying = (x, z, turn, fn) => p.at([x, y, z], turn, fn)
+  const lying = (x, z, turn, fn) => p.at([x, table, z], turn, fn)
   lying(-13.5, 25.7, 0.06, () => {
     const along = { rot: [0, 0, -Math.PI / 2], seg: 6, b: 0.02 }
     p.cyl([0.62, 0.62, 13], [0, 0.6, 0], '#e8a81f', along)
@@ -142,6 +142,6 @@ export function ground(scene) {
   }
   add((p) => (land(p), water(p), tools(p)), paint())
   const wide = [half.x * 2 + 1.4, half.z * 2 + 1.4]
-  add((p) => p.slab([wide[0], 1.8, wide[1], 0.6], [0, -3, 0], '#9a6236', { b: 0.16, rough: 0.5 }), paint({ wood: 1.3 }))
-  add((p) => p.mark(260, 260, [0, -3, 0], '#c79a6b', { rough: 0.5 }), paint({ wood: 7 }))
+  add((p) => p.slab([wide[0], -1.2 - table, wide[1], 0.6], [0, table, 0], '#4a2f1f', { b: 0.16, rough: 0.5 }), paint({ wood: 1.3 }))
+  add((p) => p.mark(260, 260, [0, table, 0], '#33424b', { rough: 0.5 }), paint({ wood: 7 }))
 }

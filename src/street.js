@@ -4,7 +4,7 @@ import { Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three'
 import { paint } from './look.js'
 import { places } from './places.js'
 import { ball, Parts, random } from './shapes.js'
-import { block, curb, disc, half, lane, river, streets, toSolid } from './world.js'
+import { block, body, curb, disc, half, lane, river, streets, toSolid } from './world.js'
 
 const PI = Math.PI
 const r = random(42)
@@ -30,7 +30,7 @@ function many(scene, geometry, items, material = paint()) {
 
 // Model trees: lumps of green foam on a stick.
 const foam = (k) => (x, y, z) => 0.94 + 0.13 * Math.sin(x * 5 + k) * Math.sin(y * 4 + k * 2) * Math.cos(z * 5 - k) + 0.05 * Math.sin(x * 11 + z * 9 + k)
-const crown = (p, size, spot, k, dark, light) => p.add(ball(size, size * 0.92, size, 14, foam(k)), spot, dark, { tip: light, low: 0.75, rough: 1 })
+const crown = (p, size, spot, k, dark, light) => p.add(ball(size, size * 0.92, size, size > 0.4 ? 12 : 10, foam(k)), spot, dark, { tip: light, low: 0.75, rough: 1 })
 const roundTree = make((p) => {
   p.cyl([0.1, 0.07, 1.1], [0, 0, 0], '#5b3d25', { seg: 7 })
   crown(p, 0.72, [0, 1.55, 0], 1, '#54753a', '#94ad52')
@@ -46,16 +46,16 @@ const bush = make((p) => (crown(p, 0.36, [0, 0.24, 0], 5, '#54753a', '#94ad52'),
 // The arm of a lamp points along +z, towards the road.
 const lamp = make((p) => {
   const iron = '#34414a'
-  p.cyl([0.13, 0.1, 0.24], [0, 0, 0], iron, { seg: 10 })
-  p.cyl([0.05, 0.04, 2.3], [0, 0.1, 0], iron, { seg: 8 })
-  p.rod([[0, 2.35, 0], [0, 2.6, 0.12], [0, 2.62, 0.5]], 0.04, iron, { sides: 6 })
-  p.cyl([0.17, 0.1, 0.13], [0, 2.5, 0.52], iron, { seg: 10 })
-  p.ball(0.12, [0, 2.49, 0.52], '#fff2c4', { seg: 10 })
+  p.cyl([0.13, 0.1, 0.24], [0, 0, 0], iron, { seg: 8 })
+  p.cyl([0.05, 0.04, 2.3], [0, 0.1, 0], iron, { seg: 6 })
+  p.rod([[0, 2.35, 0], [0, 2.6, 0.12], [0, 2.62, 0.5]], 0.04, iron, { sides: 5 })
+  p.cyl([0.17, 0.1, 0.13], [0, 2.5, 0.52], iron, { seg: 8 })
+  p.ball(0.12, [0, 2.49, 0.52], '#fff2c4', { seg: 7 })
 })
 const signal = make((p) => {
   p.cyl([0.05, 0.05, 1.7], [0, 0, 0], '#34414a', { seg: 8 })
   p.box([0.26, 0.66, 0.22], [0, 1.55, 0], '#e6b52c', { b: 0.04 })
-  for (const [y, c] of [[2.06, '#d8402e'], [1.88, '#e8b437'], [1.7, '#4fae55']]) for (const s of [-1, 1]) p.ball(0.07, [0, y, s * 0.11], c, { seg: 8 })
+  for (const [y, c] of [[2.06, '#d8402e'], [1.88, '#e8b437'], [1.7, '#4fae55']]) p.ball(0.07, [0, y, 0.11], c, { seg: 8 })
 })
 const bench = make((p) => {
   for (const x of [-0.5, 0.5]) p.box([0.07, 0.28, 0.36], [x, 0, 0], '#34414a', { b: 0.02 })
@@ -70,7 +70,7 @@ const hydrant = make((p) => {
 
 // Cars face +z. White parts take the colour of each car.
 function wheels(p, z) {
-  for (const x of [-0.42, 0.42]) for (const s of [-1, 1]) p.cyl([0.19, 0.19, 0.14], [x + 0.07, 0.19, s * z], '#22242a', { seg: 12, rot: [0, 0, PI / 2] })
+  for (const x of [-0.42, 0.42]) for (const s of [-1, 1]) p.cyl([0.19, 0.19, 0.14], [x + 0.07, 0.19, s * z], '#22242a', { seg: 10, rot: [0, 0, PI / 2] })
 }
 const lampsOn = (p, z) => {
   for (const x of [-0.3, 0.3]) p.box([0.18, 0.1, 0.06], [x, 0.34, z], '#fff3cf', { b: 0.02 }), p.box([0.18, 0.09, 0.06], [x, 0.36, -z], '#8d1f16', { b: 0.02 })
@@ -93,9 +93,10 @@ const van = make((p) => {
 const paintJobs = ['#d8432e', '#f2b52f', '#2f7f9c', '#f3ead8', '#5f9a57', '#e07a35', '#3b5f95', '#e9c8b0']
 
 // One lap around a city block, clockwise from above, so every car keeps right and only ever turns right.
+// A lap never crosses the middle line of a road, so cars on two laps never touch.
 function lap([x0, x1, z0, z1]) {
-  const [w, e, n, s] = [x0 + lane / 2, x1 - lane / 2, z0 + lane / 2, z1 - lane / 2]
-  const R = 1.5
+  const side = 0.8, R = 1.6
+  const [w, e, n, s] = [x0 + side, x1 - side, z0 + side, z1 - side]
   const points = [[e - R, n + R, -1], [e - R, s - R, 0], [w + R, s - R, 1], [w + R, n + R, 2]].flatMap(([x, z, k]) =>
     Array.from({ length: 9 }, (_, i) => [x + Math.cos(((k + i / 8) * PI) / 2) * R, z + Math.sin(((k + i / 8) * PI) / 2) * R]),
   )
@@ -110,13 +111,21 @@ function lap([x0, x1, z0, z1]) {
     const t = (s - far[i - 1]) / (far[i] - far[i - 1])
     return [0, 1].map((k) => points[i - 1][k] + (points[i][k] - points[i - 1][k]) * t)
   }
-  return { long, spot }
+  // The corner a car is in or drives to, the crossing it lies on, and how far away the turn starts. Below zero: turning now.
+  const crossings = [[x1, z0], [x1, z1], [x0, z1], [x0, z0]].map(String)
+  const ahead = (s) => {
+    s %= long
+    const k = [0, 1, 2, 3].find((k) => s < far[k * 9 + 8])
+    return { corner: k ?? 0, crossing: crossings[k ?? 0], to: (k === undefined ? long : far[k * 9]) - s }
+  }
+  return { long, spot, ahead }
 }
 
 export function street(scene) {
   const round = [], tall = [], low = [], lamps = [], signals = [], benches = [], hydrants = []
   const tree = (x, z, s = 0.95 + r() * 0.2) => {
-    if (toSolid(x, z) < 0.5) return
+    // Never between you and a door.
+    if (toSolid(x, z) < 0.5 || places.some(({ door: [u, v] }) => Math.abs(x - u) < 1.3 && z > v && z < v + 4)) return
     disc(x, z, 0.15)
     ;(r() < 0.3 ? tall : round).push({ x, z, s, turn: r() * 6, tint: pick(['#fff', '#fff', '#f0ffd8', '#ffe3a6', '#e2f2c8']) })
   }
@@ -172,10 +181,11 @@ export function street(scene) {
   // Traffic: a few cars on each lap, plus some parked where the roads leave the model.
   const { across: [north, middle, south], down: [west, mid, east] } = streets
   const laps = [[west, mid, north, middle], [west, mid, middle, south], [mid, east, north, middle], [mid, east, middle, south]].map(lap)
-  const cars = laps.flatMap((lap, k) => {
-    const n = k < 2 ? 3 : 4
-    return Array.from({ length: n }, (_, i) => ({ lap, gone: (lap.long * (i + 0.15 + k * 0.2)) / n, v: 0, x: 0, z: 0, turn: 0, tint: paintJobs[(k * 3 + i) % 8], big: (k + i) % 4 === 3 }))
-  })
+  // Where each car starts on its lap: never in a turn or on a crosswalk. When the opening ends, all of them drive straight.
+  const starts = [[29.6, 35.4, 45.4], [45.4, 19.75, 33], [7, 16, 42, 60], [9, 29.7, 54, 66]]
+  const cars = laps.flatMap((lap, k) =>
+    starts[k].map((gone, i) => ({ lap, gone, v: 2.6, x: 0, z: 0, turn: 0, tint: paintJobs[(k * 3 + i) % 8], big: (k + i) % 4 === 3 })),
+  )
   const parked = [[-28, north - 0.8, -1], [-25.2, north - 0.8, -1], [-20.6, north + 0.8, 1], [-27.4, middle + 0.8, 1], [-21.4, middle + 0.8, 1], [-27.2, south - 0.8, -1], [-19.8, south + 0.8, 1]].map(([x, z, way], i) => {
     block(x, z, 2.2, 1.05)
     return { x, y: -curb, z, turn: (way * PI) / 2, tint: paintJobs[(i * 5 + 2) % 8], big: i % 3 === 1 }
@@ -187,17 +197,31 @@ export function street(scene) {
     return { mesh, list: list.filter((c) => c.lap) }
   })
 
+  let old
   const drive = (dt, walker) => {
+    // Says if a spot on the road is free of you when a car gets there in t seconds, as long as you keep going like now.
+    const [u, v] = ['x', 'z'].map((k) => (old && dt ? Math.max(-6, Math.min(6, (walker[k] - old[k]) / dt)) : 0))
+    const clear = ([x, z], t) => {
+      const [dx, dz] = [x - walker.x, z - walker.z]
+      const meet = t && Math.max(t - 0.85, 0, Math.min(t + 0.85, (dx * u + dz * v) / (u * u + v * v || 1)))
+      return Math.hypot(dx - u * meet, dz - v * meet) > 0.9
+    }
     for (const c of cars) {
-      // Brakes for you and for the car in front.
-      const [dx, dz] = [walker.x - c.x, walker.z - c.z]
-      const [ahead, beside] = [dx * Math.sin(c.turn) + dz * Math.cos(c.turn), dx * Math.cos(c.turn) - dz * Math.sin(c.turn)]
-      const near = cars.some((o) => o !== c && o.lap === c.lap && (((o.gone - c.gone) % c.lap.long) + c.lap.long) % c.lap.long < 3.4)
-      const go = near || (ahead > 0 && ahead < 3.2 && Math.abs(beside) < 1) ? 0 : 2.6
-      c.v += (go - c.v) * Math.min(1, dt * (go ? 1.5 : 7))
+      Object.assign(c, c.lap.ahead(c.gone))
+      // At the line before a turn a car looks around the corner, and waits there for you and for cars that turn from the side.
+      const line = c.to > 0 && c.to < 2.2
+      let free = !cars.some((o) => o !== c && o.lap === c.lap && (((o.gone - c.gone) % c.lap.long) + c.lap.long) % c.lap.long < 3.8)
+      if (line) free &&= !cars.some((o) => o.go && o.crossing === c.crossing && (o.corner + c.corner) % 2 && o.to < 2.2)
+      // Too close to stop for somebody who runs across: then it drives on, out of the way.
+      const nose = c.big ? 2 : 1.8
+      for (let d = nose; free && d <= (line ? c.to + 4.5 : nose + 1.8); d += 0.9) free = clear(c.lap.spot(c.gone + d), d > nose ? d / 2.6 + (2.6 - c.v) / 3.9 : 0)
+      c.go = free ? 2.6 : 0
+      c.v += (c.go - c.v) * Math.min(1, dt * (c.go ? 1.5 : 7))
       c.gone += c.v * dt
-      const [x, z] = c.lap.spot(c.gone), [u, v] = c.lap.spot(c.gone + 0.3), [a, b] = c.lap.spot(c.gone - 0.3)
-      Object.assign(c, { x, y: -curb, z, turn: Math.atan2(u - a, v - b) })
+      // Both axles stay on the lane, like a train on its track.
+      const axle = c.big ? 0.78 : 0.6
+      const [u, v] = c.lap.spot(c.gone + axle), [a, b] = c.lap.spot(c.gone - axle)
+      Object.assign(c, { x: (u + a) / 2, y: -curb, z: (v + b) / 2, turn: Math.atan2(u - a, v - b) })
     }
     for (const { mesh, list } of fleets) {
       list.forEach((c, i) => put(mesh, i, c))
@@ -206,16 +230,22 @@ export function street(scene) {
   }
   drive(0, { x: 0, z: 99 })
 
-  // Keeps the walker out of moving cars. The small push sideways means nobody gets stuck on a bumper.
+  // Keeps the walker out of the cars. A moving car holds you at its side until it has passed, and you slip around one that stands still.
   const dodge = (p) => {
-    for (const c of cars)
-      for (const k of [-0.55, 0.55]) {
-        const [dx, dz] = [p.x - c.x - Math.sin(c.turn) * k, p.z - c.z - Math.cos(c.turn) * k]
-        const d = Math.hypot(dx, dz) || 1
-        if (d >= 0.85) continue
-        p.x += ((dx + dz * 0.6) / d) * (0.85 - d)
-        p.z += ((dz - dx * 0.6) / d) * (0.85 - d)
-      }
+    for (const c of cars) {
+      const [sin, cos] = [Math.sin(c.turn), Math.cos(c.turn)]
+      const [dx, dz] = [p.x - c.x, p.z - c.z]
+      let along = dx * sin + dz * cos, beside = dx * cos - dz * sin
+      const [end, side] = [(c.big ? 1.24 : 1.03) + body - Math.abs(along), 0.49 + body - Math.abs(beside)]
+      if (end <= 0 || side <= 0) continue
+      const slip = c.v < 0.5 ? 0.8 : 0
+      const bumper = end < side && (slip || side > 0.3)
+      along += (bumper ? end : side * slip) * (along < 0 ? -1 : 1)
+      beside += (bumper ? end * slip : side) * (beside < 0 ? -1 : 1)
+      p.x = c.x + along * sin + beside * cos
+      p.z = c.z + along * cos - beside * sin
+    }
+    old = { x: p.x, z: p.z }
   }
   return { drive, dodge }
 }

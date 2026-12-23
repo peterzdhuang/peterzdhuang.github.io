@@ -564,8 +564,8 @@ function flats(p, w, d, floors, kind) {
       for (let i = 0; i < n; i++) {
         const [x, y] = [-wide / 2 + ((i + 0.5) * wide) / n, base + k * high + 0.28]
         p.box([0.5, 0.66, 0.06], [x, y, off], '#35506a', glass)
-        p.box([0.62, 0.09, 0.14], [x, y - 0.09, off], trim, { b: 0.02 })
-        p.box([0.62, 0.08, 0.1], [x, y + 0.66, off], trim, { b: 0.02 })
+        p.box([0.62, 0.09, 0.14], [x, y - 0.09, off], trim, { b: 0 })
+        p.box([0.62, 0.08, 0.1], [x, y + 0.66, off], trim, { b: 0 })
       }
   }
   windows(w, d / 2 + 0.01)
@@ -589,12 +589,15 @@ function flats(p, w, d, floors, kind) {
     p.cyl([0.14, 0.14, 0.05], [w * 0.22, y + 0.34, d * 0.12], iron, { seg: 12 })
   }
 }
-// [x, z, width, depth, floors above the shop, kind]
+// [x, z, width, depth, floors above the shop, kind]. Neighbours share a row, so they are drawn in one go.
 const others = [
-  [-11.2, 12.55, 3.7, 3.8, 2, 4], [-3.8, 12.55, 3.7, 3.8, 2, 0],
-  [-27.8, 12.4, 3.2, 3.8, 2, 1], [9.3, -1.2, 3.2, 3.9, 2, 5], [23.2, -1.1, 3.1, 3.8, 1, 3],
-  [-26.8, -15, 4.2, 4.2, 4, 6], [-20.6, -19.2, 4.6, 2.8, 5, 7], [4.4, -18.9, 3.4, 3, 5, 2],
-  [18.6, -19.3, 3.6, 2.6, 4, 5], [23.6, -18.9, 3, 3.2, 6, 0], [10, -19.2, 2.6, 2.4, 4, 3],
+  [[-11.2, 12.55, 3.7, 3.8, 2, 4], [-3.8, 12.55, 3.7, 3.8, 2, 0]],
+  [[-27.8, 12.4, 3.2, 3.8, 2, 1]],
+  [[9.3, -1.2, 3.2, 3.9, 2, 5]],
+  [[23.2, -1.1, 3.1, 3.8, 1, 3]],
+  [[-26.8, -15, 4.2, 4.2, 4, 6], [-20.6, -19.2, 4.6, 2.8, 5, 7]],
+  [[4.4, -18.9, 3.4, 3, 5, 2], [10, -19.2, 2.6, 2.4, 4, 3]],
+  [[18.6, -19.3, 3.6, 2.6, 4, 5], [23.6, -18.9, 3, 3.2, 5, 0]],
 ]
 
 export function build(scene) {
@@ -611,10 +614,13 @@ export function build(scene) {
     block(x, z, w, d)
     return add((p) => p.at([x, 0, z], 0, () => draw[id](p)))
   })
-  for (const [x, z, w, d, floors, kind] of others) {
-    add((p) => p.at([x, 0, z], 0, () => flats(p, w, d, floors, kind)))
-    block(x, z, w + 0.1, d + 0.1)
-  }
+  for (const row of others)
+    add((p) => {
+      for (const [x, z, w, d, floors, kind] of row) {
+        p.at([x, 0, z], 0, () => flats(p, w, d, floors, kind))
+        block(x, z, w + 0.1, d + 0.1)
+      }
+    })
 
   const [x, z] = places.find((p) => p.id === 'pcl').at
   const arm = new Group()

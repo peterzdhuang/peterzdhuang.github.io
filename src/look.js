@@ -160,14 +160,15 @@ quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3
 // Real depth of field. The scene's depth says how far each dot is from the sharp slice, and the further it is,
 // the wider the round spot it is smeared into. The slice leans back a little, as a tilted lens makes it do.
 export class Lens {
-  constructor(renderer, { spots = 34, touches = 12 } = {}) {
+  constructor(renderer, { spots = 34, touches = 12, samples = 4 } = {}) {
     this.renderer = renderer
     const target = (o) => new WebGLRenderTarget(1, 1, { depthBuffer: false, ...o })
-    this.sharp = target({ depthBuffer: true, samples: 4, depthTexture: new DepthTexture(1, 1) })
+    this.sharp = target({ depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1) })
     this.sharp.texture.colorSpace = SRGBColorSpace
     this.shade = target()
     this.small = target({ type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
     this.soft = target({ type: HalfFloatType })
+    this.even = target({ type: HalfFloatType })
     this.glow = target({ type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
 
     this.shared = {
@@ -176,9 +177,12 @@ export class Lens {
       shade: { value: this.shade.texture },
       small: { value: this.small.texture },
       soft: { value: this.soft.texture },
+      even: { value: this.even.texture },
       glow: { value: this.glow.texture },
       eye: { value: new Vector4() }, // near, far, and half the width and height of the view one step away
+      mid: { value: new Vector2() }, // how far the middle of the view is shifted
       slice: { value: new Vector4() }, // which way the sharp slice faces, and how far off it is
+      zone: { value: new Vector3() }, // half the depth of the slice, then the steps to full blur behind it and in front of it
       dot1: { value: new Vector2() }, // one dot of the full picture
       reach: { value: new Vector2() }, // the widest smear
     }
@@ -189,18 +193,21 @@ export class Lens {
         depthWrite: false,
         vertexShader: 'varying vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: `varying vec2 at;
-          uniform sampler2D depth, sharp, shade, small, soft, glow;
+          uniform sampler2D depth, sharp, shade, small, soft, even, glow;
           uniform vec4 eye, slice;
-          uniform vec2 dot1, reach;
+          uniform vec3 zone;
+          uniform vec2 mid, dot1, reach;
+          // Another turn for each dot, so a sample pattern never shows up as lines.
+          float turn() { return 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
           vec3 spot(vec2 uv) {
             uv = (floor(uv / dot1 + 0.01) + 0.5) * dot1; // the middle of a dot; between two dots, always the same one
             float z = eye.x * eye.y / (eye.y - texture2D(depth, uv).r * (eye.y - eye.x));
-            return vec3((uv * 2.0 - 1.0) * eye.zw, -1.0) * z;
+            return vec3((uv * 2.0 - 1.0 + mid) * eye.zw, -1.0) * z;
           }
           // -1 is far in front of the sharp slice, 0 is in it, 1 is far behind.
           float blur(vec2 uv) {
             float off = dot(spot(uv), slice.xyz) - slice.w;
-            float far = max(abs(off) - 1.3, 0.0) / 8.5;
+            float far = max(abs(off) - zone.x, 0.0) / (off > 0.0 ? zone.y : zone.z);
             return sign(off) * min(far, 1.0);
           }
           float touch(vec2 uv) {
@@ -216,11 +223,10 @@ export class Lens {
       vec3 p = spot(at);
       vec3 l = spot(at - vec2(dot1.x, 0.0)), r = spot(at + vec2(dot1.x, 0.0)), d = spot(at - vec2(0.0, dot1.y)), u = spot(at + vec2(0.0, dot1.y));
       vec3 n = normalize(cross(abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l, abs(u.z - p.z) < abs(p.z - d.z) ? u - p : p - d));
-      float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
       vec2 wide = 1.3 / (-p.z * 2.0 * eye.zw);
-      float dark = 0.0;
+      float dark = 0.0, start = turn();
       for (int i = 0; i < ${touches}; i++) {
-        float a = turn + float(i) * 2.39996;
+        float a = start + float(i) * 2.39996;
         vec3 v = spot(at + vec2(cos(a), sin(a)) * wide * (float(i) + 0.6) / ${touches.toFixed(1)}) - p;
         float far = dot(v, v);
         dark += max(dot(v, n) - 0.03, 0.0) / (far + 0.06) * smoothstep(3.2, 0.4, far);
@@ -234,21 +240,39 @@ export class Lens {
 
     // A round spot of samples from the middle out. Something behind never smears over something in front of it.
     this.smear = pass(`void main() {
-      vec4 mid = texture2D(small, at);
-      vec3 sum = mid.rgb;
-      float all = 1.0, front = 0.0, soften = 2.0 * max(abs(mid.a), 0.35); // fills the gaps between samples
+      vec4 here = texture2D(small, at);
+      float start = turn();
+      // No wider than needed: this dot's own blur, or that of something close to the lens which reaches over it.
+      float wide = abs(here.a);
+      for (int i = 0; i < 8; i++) {
+        float a = start + float(i) * 0.7854;
+        wide = max(wide, -textureLod(small, at + vec2(cos(a), sin(a)) * reach * (i % 2 == 0 ? 0.4 : 0.9), 3.0).a);
+      }
+      if (wide < 0.02) {
+        gl_FragColor = vec4(here.rgb, 0.0);
+        return;
+      }
+      float all = 1.0, front = 0.0, edge = max(0.12 * wide, 0.02);
+      float soften = log2(max(wide * reach.y / dot1.y * ${(0.5 * Math.sqrt(Math.PI / spots)).toFixed(3)}, 1.0)); // fills the gaps between samples
+      vec3 sum = textureLod(small, at, soften * smoothstep(0.0, 0.2, abs(here.a))).rgb;
       for (int i = 0; i < ${spots}; i++) {
-        float far = sqrt((float(i) + 0.5) / ${spots.toFixed(1)}), a = float(i) * 2.39996;
+        float far = wide * sqrt((float(i) + fract(start)) / ${spots.toFixed(1)}), a = start + float(i) * 2.39996;
         vec4 c = textureLod(small, at + vec2(cos(a), sin(a)) * far * reach, soften);
         float size = abs(c.a);
-        if (c.a > mid.a) size = min(size, abs(mid.a) * 1.5);
-        float hit = smoothstep(far - 0.12, far + 0.12, size);
+        if (c.a > here.a) size = min(size, abs(here.a) * 1.5);
+        float hit = smoothstep(far - edge, far + edge, size);
         float weight = 1.0 + 5.0 * smoothstep(0.7, 1.0, max(c.r, max(c.g, c.b)));
         sum += mix(sum / all, c.rgb, hit) * weight;
         all += weight;
-        if (c.a < 0.0) front += hit / (${spots.toFixed(1)} * max(size * size, 0.06));
+        if (c.a < 0.0) front += hit * wide * wide / (${spots.toFixed(1)} * max(size * size, 0.06));
       }
       gl_FragColor = vec4(sum / all, min(front, 1.0));
+    }`)
+
+    // Every 3 by 3 dots together hold all the turns, so their average has no weave.
+    this.settle = pass(`void main() {
+      vec2 o = dot1 * 1.333;
+      gl_FragColor = 0.25 * (texture2D(soft, at + o) + texture2D(soft, at - o) + texture2D(soft, at + vec2(o.x, -o.y)) + texture2D(soft, at + vec2(-o.x, o.y)));
     }`)
 
     this.shine = pass(`void main() {
@@ -257,17 +281,19 @@ export class Lens {
     }`)
 
     this.finish = pass(`void main() {
-      vec2 o = dot1;
-      vec4 s = 0.25 * (texture2D(soft, at + o) + texture2D(soft, at - o) + texture2D(soft, at + vec2(o.x, -o.y)) + texture2D(soft, at + vec2(-o.x, o.y)));
+      vec2 o = max(dot1, abs(blur(at)) * reach * 0.17);
+      vec4 s = 0.25 * (texture2D(even, at + o) + texture2D(even, at - o) + texture2D(even, at + vec2(o.x, -o.y)) + texture2D(even, at + vec2(-o.x, o.y)));
       vec3 c = darken(texture2D(sharp, at).rgb, touch(at));
       c = mix(c, s.rgb, max(smoothstep(0.01, 0.12, abs(blur(at))), s.a));
       c += (textureLod(glow, at, 1.0).rgb + textureLod(glow, at, 2.5).rgb + textureLod(glow, at, 4.0).rgb) * 0.09;
-      // A photo's touch: richer colour, warm light, soft dark corners.
+      // A photo's touch: richer colour, warm light, soft dark corners, deep darks.
       c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.05), 0.0) * vec3(1.02, 1.0, 0.97);
       vec2 q = at - 0.5;
       c *= 1.0 - smoothstep(0.12, 0.62, dot(q, q)) * 0.75;
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
+      vec3 g = clamp(gl_FragColor.rgb, 0.0, 1.0);
+      gl_FragColor.rgb = mix(g, g * g * (3.0 - 2.0 * g), 0.4);
     }`)
 
     this.mesh = new Mesh(quad)
@@ -280,7 +306,7 @@ export class Lens {
   setSize(w, h) {
     this.sharp.setSize(w, h)
     const [u, v] = [Math.ceil(w / 2), Math.ceil(h / 2)]
-    for (const t of [this.shade, this.small, this.soft]) t.setSize(u, v)
+    for (const t of [this.shade, this.small, this.soft, this.even]) t.setSize(u, v)
     this.glow.setSize(Math.ceil(w / 8), Math.ceil(h / 8))
     this.shared.dot1.value.set(1 / w, 1 / h)
     const wide = 0.019
@@ -293,18 +319,21 @@ export class Lens {
     this.renderer.render(this.scene, this.camera)
   }
 
-  // focus: the spot that must be sharp.
-  render(scene, camera, focus) {
+  // focus: the spot that must be sharp. zone: how deep the sharp slice is, and how fast the blur grows behind and in front.
+  render(scene, camera, focus, zone) {
     this.renderer.setRenderTarget(this.sharp)
     this.renderer.render(scene, camera)
-    const tall = Math.tan((camera.fov * Math.PI) / 360)
-    this.shared.eye.value.set(camera.near, camera.far, tall * camera.aspect, tall)
+    const m = camera.projectionMatrix.elements
+    this.shared.eye.value.set(camera.near, camera.far, 1 / m[0], 1 / m[5])
+    this.shared.mid.value.set(m[8], m[9])
+    this.shared.zone.value.copy(zone)
     const face = camera.getWorldDirection(new Vector3()).lerp(new Vector3(0, 0, -1), 0.6).normalize()
     const n = face.transformDirection(camera.matrixWorldInverse)
     this.shared.slice.value.set(n.x, n.y, n.z, n.dot(focus.clone().applyMatrix4(camera.matrixWorldInverse)))
     this.draw(this.contact, this.shade)
     this.draw(this.shrink, this.small)
     this.draw(this.smear, this.soft)
+    this.draw(this.settle, this.even)
     this.draw(this.shine, this.glow)
     this.draw(this.finish, null)
   }

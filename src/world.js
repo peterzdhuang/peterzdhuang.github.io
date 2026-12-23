@@ -69,6 +69,11 @@ export function slide(p, r = body) {
   return p
 }
 
+// On the model, and not in the river.
+const dry = (x, z, r) => Math.abs(x) <= half.x - rim && Math.abs(z) <= half.z - rim && (toWater(x) > r || bridge(z, r) !== undefined)
+// Is there room for a walker to stand here? With a hair to spare, so touching a wall is fine.
+export const fits = (x, z) => dry(x, z, body - 0.01) && toSolid(x, z) > body - 0.01
+
 // A coarse grid of free spots, used to find a way around things.
 const cell = 0.5
 const cols = Math.round((half.x * 2) / cell)
@@ -81,8 +86,7 @@ let free
 export function survey(home) {
   free = Uint8Array.from({ length: cols * lines }, (_, i) => {
     const { x, z } = spot(i)
-    const inside = Math.abs(x) < half.x - rim && Math.abs(z) < half.z - rim
-    return inside && (toWater(x) > body || bridge(z, body) !== undefined) ? 1 : 0
+    return dry(x, z, body) ? 1 : 0
   })
   for (const s of solids) {
     const [w, d] = [(s.r ?? s.w) + body, (s.r ?? s.d) + body]

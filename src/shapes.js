@@ -24,7 +24,7 @@ function shape() {
 }
 
 // A convex outline (counter-clockwise) pushed along z with every edge cut by b.
-// Each face keeps its own normal, so the thin cut shades like a rounded edge.
+// Each face keeps its own normal, so the thin cut shades like a rounded edge. With b = 0 there is no cut, for parts too small to see it.
 export function prism(points, depth, b = 0.05) {
   const s = shape()
   const n = points.length
@@ -55,10 +55,12 @@ export function prism(points, depth, b = 0.05) {
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n
     s.quad(side[0][i][0], side[0][i][1], side[1][i][1], side[1][i][0])
-    s.quad(side[0][i][1], side[0][j][0], side[1][j][0], side[1][i][1])
+    if (b) s.quad(side[0][i][1], side[0][j][0], side[1][j][0], side[1][i][1])
     for (const k of [0, 1]) {
-      s.quad(cap[k][i], cap[k][j], side[k][i][1], side[k][i][0])
-      s.tri(cap[k][j], side[k][i][1], side[k][j][0])
+      if (b) {
+        s.quad(cap[k][i], cap[k][j], side[k][i][1], side[k][i][0])
+        s.tri(cap[k][j], side[k][i][1], side[k][j][0])
+      }
       if (i > 0 && i < n - 1) s.tri(cap[k][0], cap[k][i], cap[k][i + 1])
     }
   }

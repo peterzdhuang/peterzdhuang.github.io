@@ -2,7 +2,7 @@
 import { Group, Mesh } from 'three'
 import { paint } from './look.js'
 import { Parts } from './shapes.js'
-import { floorAt, route, slide } from './world.js'
+import { fits, floorAt, route, slide } from './world.js'
 
 const SPEED = 5.6
 const cloth = '#4a3fe0', dark = '#3128b0', skin = '#f3bd92', hair = '#3a2218', denim = '#27365f'
@@ -95,9 +95,11 @@ export class Walker {
     const from = { x: this.at.x, z: this.at.z }
     if (l > 0.001) {
       const go = Math.min(SPEED * dt, room)
-      this.at.x += (dx / l) * go
-      this.at.z += (dz / l) * go
+      const [u, v] = [dx / l, dz / l]
+      this.at.x += u * go
+      this.at.z += v * go
       slide(this.at)
+      if (room === Infinity && (this.at.x - from.x) * u + (this.at.z - from.z) * v < go * 0.2) this.aside(from, u, v, go)
       const want = Math.atan2(dx, dz)
       const off = Math.atan2(Math.sin(want - this.turn), Math.cos(want - this.turn))
       this.turn += off * Math.min(1, dt * 12)
@@ -109,6 +111,23 @@ export class Walker {
     this.pace += ((moved > 0.0001 ? 1 : 0) - this.pace) * Math.min(1, dt * 14)
     this.stride += moved * 2.7
     this.pose()
+  }
+
+  // The keys push straight into a wall, towards u, v: step to its nearest end and around it, if that is close.
+  aside({ x, z }, u, v, go) {
+    const [right, left] = [1, -1].map((side) => {
+      for (let d = 0.1; d < 1.6; d += 0.1) {
+        const [a, b] = [x - v * d * side, z + u * d * side]
+        if (!fits(a, b)) break
+        if (fits(a + u * 0.3, b + v * 0.3)) return d
+      }
+      return Infinity
+    })
+    const d = Math.min(right, left)
+    if (d === Infinity) return
+    const step = Math.min(go, d) * (right === d ? 1 : -1)
+    this.at.x = x - v * step
+    this.at.z = z + u * step
   }
 
   get moving() {
