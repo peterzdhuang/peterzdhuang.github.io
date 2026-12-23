@@ -1,8 +1,8 @@
 // The little toy figure you walk around as.
 import { Group, Mesh } from 'three'
-import { plastic } from './look.js'
+import { paint } from './look.js'
 import { Parts } from './shapes.js'
-import { route, slide } from './world.js'
+import { floorAt, route, slide } from './world.js'
 
 const SPEED = 5.6
 const cloth = '#4a3fe0', dark = '#3128b0', skin = '#f3bd92', hair = '#3a2218', denim = '#27365f'
@@ -17,7 +17,7 @@ const make = (material, fn) => {
 }
 
 function figure() {
-  const m = plastic()
+  const m = paint()
   const body = make(m, (p) => {
     p.cyl([0.29, 0.25, 0.5], [0, 0.4, 0], cloth, { seg: 18, b: 0.12, low: 0.8 })
     p.cyl([0.27, 0.27, 0.1], [0, 0.36, 0], dark, { seg: 18, b: 0.04 })
@@ -102,6 +102,7 @@ export class Walker {
       const off = Math.atan2(Math.sin(want - this.turn), Math.cos(want - this.turn))
       this.turn += off * Math.min(1, dt * 12)
     }
+    this.at.y = floorAt(this.at.x, this.at.z)
     const moved = Math.hypot(this.at.x - from.x, this.at.z - from.z)
     // A route that no longer gets anywhere is over.
     if (l > 0.001 && this.way.length && moved < SPEED * dt * 0.02 && room > 0.05) this.way = []

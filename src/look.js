@@ -1,100 +1,145 @@
-// The look: glossy toy plastic, a soft sun, and a tilt-shift lens that blurs the top and bottom of the picture.
+// The look: a hand-painted scale model in warm, low sun, seen through a tilt-shift lens with one thin sharp slice.
 import {
   BackSide,
   BufferAttribute,
   BufferGeometry,
   Camera,
   Color,
+  DataTexture,
+  DepthTexture,
   DirectionalLight,
-  DoubleSide,
   Group,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PMREMGenerator,
+  RepeatWrapping,
   Scene,
   ShaderMaterial,
   SphereGeometry,
   SRGBColorSpace,
+  Vector2,
   Vector3,
+  Vector4,
   WebGLRenderTarget,
 } from 'three'
+import { random } from './shapes.js'
 
 export const wind = { value: 0 }
 
-// Plastic for everything built from Parts. `sway` lets leaves move in the wind, `grounded` darkens the foot of buildings,
-// `skyward` keeps the shading of grass the same on both sides of a blade.
-export function plastic({ sway = 0, grounded = false, skyward = false, ...options } = {}) {
+// Brush marks for every surface: red = big blotches, green = middle ones, blue = fine flock, alpha = long wood streaks.
+const marks = (() => {
+  const n = 256
+  const r = random(5)
+  const layer = (w, h) => {
+    const v = Float32Array.from({ length: w * h }, r)
+    const soft = (t) => t * t * (3 - 2 * t)
+    return (x, y) => {
+      const [u, k] = [(x / n) * w, (y / n) * h]
+      const [i, j] = [Math.floor(u), Math.floor(k)]
+      const [s, t] = [soft(u - i), soft(k - j)]
+      const at = (a, b) => v[(b % h) * w + (a % w)]
+      return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t
+    }
+  }
+  const layers = [layer(9, 9), layer(34, 34), layer(128, 128), layer(5, 90)]
+  const data = new Uint8Array(n * n * 4)
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) layers.forEach((f, k) => (data[(y * n + x) * 4 + k] = 255 * f(x, y)))
+  const t = new DataTexture(data, n, n)
+  t.wrapS = t.wrapT = RepeatWrapping
+  t.magFilter = LinearFilter
+  t.minFilter = LinearMipmapLinearFilter
+  t.generateMipmaps = true
+  t.anisotropy = 4
+  t.needsUpdate = true
+  return { value: t }
+})()
+
+// Matte model paint for everything built from Parts. The colour's fourth number says what a surface is:
+// under 0.1 glass or water, about 0.9 paving slabs, 1 flock (lawns and leaves), anything else plain paint.
+// `sway` lets leaves move in the wind, `wood` draws long streaks and planks of that width.
+export function paint({ sway = 0, wood = 0, ...options } = {}) {
   const m = new MeshStandardMaterial({ vertexColors: true, ...options })
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vColor.a;')
-      // Keeps the bright glints but drops the pale film a mirror adds everywhere, so dark colours stay rich.
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular = max(reflectedLight.indirectSpecular * 1.15 - 0.011, 0.0);')
-    if (skyward) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
-    if (grounded) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvColor.rgb *= max(mix(0.6, 1.0, smoothstep(0.0, 0.5, position.y)), step(0.7, normal.y));')
-    if (!sway) return
+    s.uniforms.marks = marks
     s.uniforms.wind = wind
-    s.vertexShader = `uniform float wind;\n${s.vertexShader}`.replace(
+    s.vertexShader = `uniform float wind;\nvarying vec3 spot;\n${s.vertexShader}`.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
-      vec2 root = instanceMatrix[3].xz;
+      spot = position;
+      ${sway ? `vec2 root = instanceMatrix[3].xz;
       float gust = sin(wind * 1.4 + root.x * 0.5 + root.y * 0.7) + 0.5 * sin(wind * 2.9 + root.x * 1.7);
-      transformed.xz += vec2(gust, gust * 0.4) * ${sway.toFixed(4)} * position.y * position.y;`,
+      transformed.xz += vec2(gust, gust * 0.4) * ${sway.toFixed(4)} * position.y * position.y;` : ''}`,
     )
+    s.fragmentShader = `uniform sampler2D marks;\nvarying vec3 spot;\n${s.fragmentShader}`
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 side = abs(normalize(cross(dFdx(spot), dFdy(spot))));
+        vec2 q = side.y > 0.6 ? spot.xz : vec2(spot.x + spot.z, spot.y);
+        ${wood ? `float streak = texture2D(marks, q * vec2(0.013, 0.05) + floor(q.y / ${wood.toFixed(1)}) * 0.37).a;
+        diffuseColor.rgb *= 0.72 + streak * 0.5 + (texture2D(marks, vec2(0.3, floor(q.y / ${wood.toFixed(1)}) * 0.23)).g - 0.5) * 0.35;
+        diffuseColor.rgb *= smoothstep(0.0, 0.05, abs(fract(q.y / ${wood.toFixed(1)}) - 0.5) * -1.0 + 0.5) * 0.6 + 0.4;` : `
+        vec4 big = texture2D(marks, q * 0.07), small = texture2D(marks, q * 0.45);
+        float flock = step(0.97, vColor.a);
+        diffuseColor.rgb *= 1.0 + (big.r - 0.5) * mix(0.16, 0.4, flock) + (small.g - 0.5) * mix(0.1, 0.35, flock) + (small.b - 0.5) * flock * 0.55;
+        // Joints between the slabs of a sidewalk.
+        if (abs(vColor.a - 0.9) < 0.015 && side.y > 0.6) {
+          vec2 grid = spot.xz / 0.625, edge = 0.5 - abs(fract(grid) - 0.5), thin = fwidth(grid);
+          vec2 joint = 1.0 - smoothstep(vec2(0.02), vec2(0.02) + thin * 1.2, edge);
+          diffuseColor.rgb *= 1.0 - max(joint.x, joint.y) * 0.2;
+          diffuseColor.rgb *= 0.95 + 0.1 * texture2D(marks, floor(grid) * vec2(0.137, 0.291)).b;
+        }`}`,
+      )
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.3, 1.0, smoothstep(0.02, 0.5, vColor.a));')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= smoothstep(0.98, 0.3, roughnessFactor) * 0.8 + 0.1;')
   }
-  m.customProgramCacheKey = () => `plastic${sway}${grounded}${skyward}`
+  m.customProgramCacheKey = () => `paint${sway}${wood}`
   return m
 }
-export const leaf = (sway, skyward) => plastic({ sway, skyward, side: DoubleSide })
 
-// A small photo studio around the town. Plastic looks glossy because it has something bright to mirror.
+// What the model stands in: a warm room with soft light from above. It fills the shade and shows up in windows.
 export function studio(renderer) {
   const scene = new Scene()
   const dome = new SphereGeometry(20, 32, 16)
-  const sky = new Color('#8fc4f5'), rim = new Color('#fff3da'), floor = new Color('#7f8f4a')
+  const sky = new Color('#a9c8ef'), rim = new Color('#ffe9cc'), floor = new Color('#8a6a4c')
   const p = dome.attributes.position
   const c = new Color()
   const colors = new Float32Array(p.count * 3)
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i) / 20
-    c.copy(rim).lerp(y > 0 ? sky : floor, Math.min(1, Math.abs(y) * (y > 0 ? 1.6 : 4)))
-    c.multiplyScalar(0.62).toArray(colors, i * 3)
+    c.copy(rim).lerp(y > 0 ? sky : floor, Math.min(1, Math.abs(y) * (y > 0 ? 1.5 : 4))).toArray(colors, i * 3)
   }
   dome.setAttribute('color', new BufferAttribute(colors, 3))
   scene.add(new Mesh(dome, new MeshBasicMaterial({ vertexColors: true, side: BackSide })))
-  for (const [x, y, z, r, power] of [[9, 13, -7, 3.6, 9], [-12, 9, 6, 3, 3.2], [2, 8, 14, 2.6, 2.6]]) {
-    const lamp = new Mesh(new SphereGeometry(r, 16, 8), new MeshBasicMaterial({ color: new Color(1, 0.96, 0.88).multiplyScalar(power) }))
-    lamp.position.set(x, y, z)
-    scene.add(lamp)
-  }
   const maker = new PMREMGenerator(renderer)
-  const { texture } = maker.fromScene(scene, 0.02)
+  const { texture } = maker.fromScene(scene, 0.03)
   maker.dispose()
   return texture
 }
 
-// One sun, high and from the back right. Its shadow box fits the ground you can see, so a small shadow map stays sharp.
-const from = new Vector3(15, 30, -9)
+// One low sun from the front right, so fronts are lit and long shadows fall back over the streets.
+// Its shadow box fits the ground you can see, so a small shadow map stays sharp.
+const from = new Vector3(21, 20, 11.5)
 const across = new Vector3(0, 1, 0).cross(from).normalize()
 const upward = from.clone().normalize().cross(across)
 
 export function lights(texels) {
-  const sun = new DirectionalLight('#fff0d2', 3.1)
+  const sun = new DirectionalLight('#ffe4bd', 3.5)
   sun.castShadow = true
   sun.shadow.mapSize.set(texels, texels)
   sun.shadow.radius = 3
-  sun.shadow.normalBias = 0.03
-  const box = Object.assign(sun.shadow.camera, { near: 1, far: 80 })
-  // A weak light from the front keeps doors and signs readable. It is so low that shadows on the lawn stay deep.
-  const fill = new DirectionalLight('#ffe9cf', 1.1)
-  fill.position.set(-3, 1.5, 10)
+  sun.shadow.normalBias = 0.04
+  const box = Object.assign(sun.shadow.camera, { near: 1, far: 90 })
   const all = new Group()
-  all.add(sun, sun.target, fill)
+  all.add(sun, sun.target)
   // corners: where the four corners of the picture touch the ground, measured from the spot the camera looks at.
   all.cover = (corners) => {
     const u = corners.map((c) => c.dot(across)), v = corners.map((c) => c.dot(upward))
-    Object.assign(box, { left: Math.min(...u) - 1, right: Math.max(...u) + 1, bottom: Math.min(...v) - 1, top: Math.max(...v) + 1 })
+    Object.assign(box, { left: Math.min(...u) - 2, right: Math.max(...u) + 2, bottom: Math.min(...v) - 3, top: Math.max(...v) + 3 })
     box.updateProjectionMatrix()
   }
   all.follow = (x, z) => {
@@ -104,7 +149,7 @@ export function lights(texels) {
     const v = snap(upward, (box.top - box.bottom) / texels)
     const k = across.x * upward.z - across.z * upward.x
     sun.target.position.set((u * upward.z - v * across.z) / k, 0, (v * across.x - u * upward.x) / k)
-    sun.position.copy(sun.target.position).add(from)
+    sun.position.copy(sun.target.position).addScaledVector(from, 1.4)
   }
   return all
 }
@@ -112,57 +157,119 @@ export function lights(texels) {
 const quad = new BufferGeometry()
 quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
 
-const pass = (fragmentShader, uniforms) =>
-  new ShaderMaterial({
-    uniforms,
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: 'varying vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `varying vec2 at;
-      // 0 in the sharp middle band, 1 at the top and bottom.
-      float lens(float y) { return smoothstep(0.24, 0.46, abs(y - 0.48)); }
-      ${fragmentShader}`,
-  })
-
-export class TiltShift {
-  constructor(renderer) {
+// Real depth of field. The scene's depth says how far each dot is from the sharp slice, and the further it is,
+// the wider the round spot it is smeared into. The slice leans back a little, as a tilted lens makes it do.
+export class Lens {
+  constructor(renderer, { spots = 34, touches = 12 } = {}) {
     this.renderer = renderer
-    const target = (o) => {
-      const t = new WebGLRenderTarget(1, 1, o)
-      t.texture.colorSpace = SRGBColorSpace
-      return t
+    const target = (o) => new WebGLRenderTarget(1, 1, { depthBuffer: false, ...o })
+    this.sharp = target({ depthBuffer: true, samples: 4, depthTexture: new DepthTexture(1, 1) })
+    this.sharp.texture.colorSpace = SRGBColorSpace
+    this.shade = target()
+    this.small = target({ type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
+    this.soft = target({ type: HalfFloatType })
+    this.glow = target({ type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
+
+    this.shared = {
+      depth: { value: this.sharp.depthTexture },
+      sharp: { value: this.sharp.texture },
+      shade: { value: this.shade.texture },
+      small: { value: this.small.texture },
+      soft: { value: this.soft.texture },
+      glow: { value: this.glow.texture },
+      eye: { value: new Vector4() }, // near, far, and half the width and height of the view one step away
+      slice: { value: new Vector4() }, // which way the sharp slice faces, and how far off it is
+      dot1: { value: new Vector2() }, // one dot of the full picture
+      reach: { value: new Vector2() }, // the widest smear
     }
-    this.sharp = target({ samples: 4 })
-    this.half = target({ depthBuffer: false })
-    this.soft = target({ depthBuffer: false })
-    // Two thin blurs, one per direction, at half size: wide and still cheap.
-    this.blur = pass(
-      `uniform sampler2D map; uniform vec2 reach;
-      void main() {
-        float r = lens(at.y);
-        vec3 sum = vec3(0.0); float all = 0.0;
-        for (int i = -7; i <= 7; i++) {
-          float f = float(i) / 7.0, w = exp(-f * f * 3.0);
-          sum += texture2D(map, at + reach * f * r).rgb * w; all += w;
-        }
-        gl_FragColor = vec4(sum / all, 1.0);
-      }`,
-      { map: { value: null }, reach: { value: [0, 0] } },
-    )
-    this.finish = pass(
-      `uniform sampler2D sharp; uniform sampler2D soft;
-      void main() {
-        float r = lens(at.y);
-        vec3 blurred = texture2D(soft, at).rgb;
-        vec3 c = mix(texture2D(sharp, at).rgb, blurred, smoothstep(0.02, 0.3, r));
-        c += max(blurred - 0.72, 0.0) * 0.3;
-        vec2 q = at - 0.5;
-        c *= 1.0 - dot(q, q) * 0.12;
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-      { sharp: { value: this.sharp.texture }, soft: { value: this.soft.texture } },
-    )
+    const pass = (fragmentShader) =>
+      new ShaderMaterial({
+        uniforms: this.shared,
+        depthTest: false,
+        depthWrite: false,
+        vertexShader: 'varying vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: `varying vec2 at;
+          uniform sampler2D depth, sharp, shade, small, soft, glow;
+          uniform vec4 eye, slice;
+          uniform vec2 dot1, reach;
+          vec3 spot(vec2 uv) {
+            uv = (floor(uv / dot1 + 0.01) + 0.5) * dot1; // the middle of a dot; between two dots, always the same one
+            float z = eye.x * eye.y / (eye.y - texture2D(depth, uv).r * (eye.y - eye.x));
+            return vec3((uv * 2.0 - 1.0) * eye.zw, -1.0) * z;
+          }
+          // -1 is far in front of the sharp slice, 0 is in it, 1 is far behind.
+          float blur(vec2 uv) {
+            float off = dot(spot(uv), slice.xyz) - slice.w;
+            float far = max(abs(off) - 1.3, 0.0) / 8.5;
+            return sign(off) * min(far, 1.0);
+          }
+          float touch(vec2 uv) {
+            vec2 o = dot1 * 1.5;
+            return 0.25 * (texture2D(shade, uv + o).r + texture2D(shade, uv - o).r + texture2D(shade, uv + vec2(o.x, -o.y)).r + texture2D(shade, uv + vec2(-o.x, o.y)).r);
+          }
+          vec3 darken(vec3 c, float t) { return c * mix(vec3(0.2, 0.13, 0.12), vec3(1.0), t); }
+          ${fragmentShader}`,
+      })
+
+    // Soft dark where things touch or stand close together.
+    this.contact = pass(`void main() {
+      vec3 p = spot(at);
+      vec3 l = spot(at - vec2(dot1.x, 0.0)), r = spot(at + vec2(dot1.x, 0.0)), d = spot(at - vec2(0.0, dot1.y)), u = spot(at + vec2(0.0, dot1.y));
+      vec3 n = normalize(cross(abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l, abs(u.z - p.z) < abs(p.z - d.z) ? u - p : p - d));
+      float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
+      vec2 wide = 1.3 / (-p.z * 2.0 * eye.zw);
+      float dark = 0.0;
+      for (int i = 0; i < ${touches}; i++) {
+        float a = turn + float(i) * 2.39996;
+        vec3 v = spot(at + vec2(cos(a), sin(a)) * wide * (float(i) + 0.6) / ${touches.toFixed(1)}) - p;
+        float far = dot(v, v);
+        dark += max(dot(v, n) - 0.03, 0.0) / (far + 0.06) * smoothstep(3.2, 0.4, far);
+      }
+      gl_FragColor = vec4(max(1.0 - dark * ${(0.95 / touches).toFixed(4)}, 0.0));
+    }`)
+
+    this.shrink = pass(`void main() {
+      gl_FragColor = vec4(darken(texture2D(sharp, at).rgb, touch(at)), blur(at));
+    }`)
+
+    // A round spot of samples from the middle out. Something behind never smears over something in front of it.
+    this.smear = pass(`void main() {
+      vec4 mid = texture2D(small, at);
+      vec3 sum = mid.rgb;
+      float all = 1.0, front = 0.0, soften = 2.0 * max(abs(mid.a), 0.35); // fills the gaps between samples
+      for (int i = 0; i < ${spots}; i++) {
+        float far = sqrt((float(i) + 0.5) / ${spots.toFixed(1)}), a = float(i) * 2.39996;
+        vec4 c = textureLod(small, at + vec2(cos(a), sin(a)) * far * reach, soften);
+        float size = abs(c.a);
+        if (c.a > mid.a) size = min(size, abs(mid.a) * 1.5);
+        float hit = smoothstep(far - 0.12, far + 0.12, size);
+        float weight = 1.0 + 5.0 * smoothstep(0.7, 1.0, max(c.r, max(c.g, c.b)));
+        sum += mix(sum / all, c.rgb, hit) * weight;
+        all += weight;
+        if (c.a < 0.0) front += hit / (${spots.toFixed(1)} * max(size * size, 0.06));
+      }
+      gl_FragColor = vec4(sum / all, min(front, 1.0));
+    }`)
+
+    this.shine = pass(`void main() {
+      vec3 c = texture2D(soft, at).rgb;
+      gl_FragColor = vec4(c * smoothstep(0.6, 1.1, max(c.r, max(c.g, c.b))), 1.0);
+    }`)
+
+    this.finish = pass(`void main() {
+      vec2 o = dot1;
+      vec4 s = 0.25 * (texture2D(soft, at + o) + texture2D(soft, at - o) + texture2D(soft, at + vec2(o.x, -o.y)) + texture2D(soft, at + vec2(-o.x, o.y)));
+      vec3 c = darken(texture2D(sharp, at).rgb, touch(at));
+      c = mix(c, s.rgb, max(smoothstep(0.01, 0.12, abs(blur(at))), s.a));
+      c += (textureLod(glow, at, 1.0).rgb + textureLod(glow, at, 2.5).rgb + textureLod(glow, at, 4.0).rgb) * 0.09;
+      // A photo's touch: richer colour, warm light, soft dark corners.
+      c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.05), 0.0) * vec3(1.02, 1.0, 0.97);
+      vec2 q = at - 0.5;
+      c *= 1.0 - smoothstep(0.12, 0.62, dot(q, q)) * 0.75;
+      gl_FragColor = vec4(c, 1.0);
+      #include <colorspace_fragment>
+    }`)
+
     this.mesh = new Mesh(quad)
     this.mesh.frustumCulled = false
     this.scene = new Scene()
@@ -172,9 +279,12 @@ export class TiltShift {
 
   setSize(w, h) {
     this.sharp.setSize(w, h)
-    this.half.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
-    this.soft.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
-    this.reach = [(0.0135 * h) / w, 0.0135]
+    const [u, v] = [Math.ceil(w / 2), Math.ceil(h / 2)]
+    for (const t of [this.shade, this.small, this.soft]) t.setSize(u, v)
+    this.glow.setSize(Math.ceil(w / 8), Math.ceil(h / 8))
+    this.shared.dot1.value.set(1 / w, 1 / h)
+    const wide = 0.019
+    this.shared.reach.value.set((wide * h) / w, wide)
   }
 
   draw(material, target) {
@@ -183,16 +293,19 @@ export class TiltShift {
     this.renderer.render(this.scene, this.camera)
   }
 
-  render(scene, camera) {
+  // focus: the spot that must be sharp.
+  render(scene, camera, focus) {
     this.renderer.setRenderTarget(this.sharp)
     this.renderer.render(scene, camera)
-    const u = this.blur.uniforms
-    u.map.value = this.sharp.texture
-    u.reach.value = [this.reach[0], 0]
-    this.draw(this.blur, this.half)
-    u.map.value = this.half.texture
-    u.reach.value = [0, this.reach[1]]
-    this.draw(this.blur, this.soft)
+    const tall = Math.tan((camera.fov * Math.PI) / 360)
+    this.shared.eye.value.set(camera.near, camera.far, tall * camera.aspect, tall)
+    const face = camera.getWorldDirection(new Vector3()).lerp(new Vector3(0, 0, -1), 0.6).normalize()
+    const n = face.transformDirection(camera.matrixWorldInverse)
+    this.shared.slice.value.set(n.x, n.y, n.z, n.dot(focus.clone().applyMatrix4(camera.matrixWorldInverse)))
+    this.draw(this.contact, this.shade)
+    this.draw(this.shrink, this.small)
+    this.draw(this.smear, this.soft)
+    this.draw(this.shine, this.glow)
     this.draw(this.finish, null)
   }
 }

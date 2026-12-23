@@ -70,8 +70,8 @@ export function box(w, h, d, b = 0.05) {
   return prism([[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]], d, b)
 }
 
-// Round post, cone or disc: r0 at the bottom, r1 at the top. `groove` pushes every second corner in, like bark.
-export function cyl(r0, r1, h, seg = 16, b = 0.04, groove = 0) {
+// Round post, cone or disc: r0 at the bottom, r1 at the top.
+export function cyl(r0, r1, h, seg = 16, b = 0.04) {
   const s = shape()
   b = Math.min(b, h * 0.45)
   const slope = (r0 - r1) / h
@@ -79,8 +79,7 @@ export function cyl(r0, r1, h, seg = 16, b = 0.04, groove = 0) {
   const ring = (r, y, out, up) =>
     Array.from({ length: seg }, (_, i) => {
       const a = (i / seg) * TAU
-      const k = r * (i % 2 ? 1 - groove * (0.6 + 0.4 * Math.sin(i * 2.4)) : 1)
-      return s.put(Math.cos(a) * k, y, Math.sin(a) * k, Math.cos(a) * out, up, Math.sin(a) * out)
+      return s.put(Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(a) * out, up, Math.sin(a) * out)
     })
   const rows = [
     ring(Math.max(r0 - b, 0), 0, 0, -1),
@@ -95,7 +94,7 @@ export function cyl(r0, r1, h, seg = 16, b = 0.04, groove = 0) {
     s.tri(ends[0], rows[0][i], rows[0][j])
     s.tri(ends[1], rows[3][i], rows[3][j])
   }
-  return groove ? smooth(s) : s
+  return s
 }
 
 // Ball around the origin. `grow(x, y, z)` can push each point in or out for lumpy things.
@@ -172,11 +171,20 @@ export function ring(R, r, seg = 28, sides = 8, arc = TAU) {
   return s
 }
 
-// Flat band between two circles, facing up.
-export function band(R, r, seg = 12) {
+// One flat sheet facing up, for paint on the road.
+export function plate(w, d) {
   const s = shape()
-  const rows = [R, r].map((q) => Array.from({ length: seg }, (_, i) => s.put(Math.cos((i / seg) * TAU) * q, 0, Math.sin((i / seg) * TAU) * q, 0, 1, 0)))
-  for (let i = 0; i < seg; i++) s.quad(rows[0][i], rows[0][(i + 1) % seg], rows[1][(i + 1) % seg], rows[1][i])
+  s.quad(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => s.put((x * w) / 2, 0, (z * d) / 2, 0, 1, 0)))
+  return s
+}
+
+// A flat block with round corners, such as a city block or a lawn.
+export function slab(w, h, d, r, b = 0.03) {
+  const corner = (x, z, from) => Array.from({ length: 6 }, (_, i) => [x + Math.cos(from + (i / 5) * (TAU / 4)) * r, z + Math.sin(from + (i / 5) * (TAU / 4)) * r])
+  const [x, z] = [w / 2 - r, d / 2 - r]
+  const s = prism([...corner(x, z, 0), ...corner(-x, z, TAU / 4), ...corner(-x, -z, TAU / 2), ...corner(x, -z, (TAU * 3) / 4)], h, b)
+  // Lays it down: what was pushed along z now points up.
+  for (const list of [s.p, s.n]) for (let i = 0; i < list.length; i += 3) [list[i + 1], list[i + 2]] = [list[i + 2] + (list === s.p ? h / 2 : 0), -list[i + 1]]
   return s
 }
 
@@ -221,21 +229,25 @@ export function rod(points, r, sides = 7) {
   return s
 }
 
-// One fat curved leaf: folded along the middle, so light runs down it. `wide` is how wide it is at each step up.
-export function blade(w, h, bend, fold = 0.35, wide = [0.8, 0.86, 0.68]) {
+// A roof tile like a small cushion. Its shading bends outward from the middle, so each one catches its own glint.
+export function tile(w, h, d, cut = 0.07) {
   const s = shape()
-  const rows = wide.map((k, i) => {
-    const t = i / wide.length
-    const half = (w / 2) * k
-    const back = Math.atan2(2 * bend * t, h)
-    return [-1, 0, 1].map((u) => s.put(u * half, h * t, bend * t * t - Math.abs(u) * half * fold, u * 0.62, Math.sin(-back) * 0.8, 0.78))
-  })
-  const tip = s.put(0, h, bend, 0, -0.35, 0.94)
-  const last = rows.length - 1
-  for (let r = 0; r < last; r++)
-    for (let k = 0; k < 2; k++) s.quad(rows[r][k], rows[r][k + 1], rows[r + 1][k + 1], rows[r + 1][k])
-  s.tri(rows[last][0], rows[last][1], tip)
-  s.tri(rows[last][1], rows[last][2], tip)
+  const row = (inset, y, out, up) => {
+    const [x, z] = [w / 2 - inset, d / 2 - inset]
+    return [[x, cut - z], [x, z - cut], [x - cut, z], [cut - x, z], [-x, z - cut], [-x, cut - z], [cut - x, -z], [x - cut, -z]].map(([u, v]) =>
+      s.put(u, y, v, (u / x) * out, up, (v / z) * out),
+    )
+  }
+  const rows = [row(cut, h, 0.34, 1), row(0, h - cut, 1, 0.45), row(0, 0, 1, 0)]
+  const top = s.put(0, h, 0, 0, 1, 0)
+  for (let i = 0; i < 8; i++) {
+    const j = (i + 1) % 8
+    s.tri(top, rows[0][i], rows[0][j])
+    for (const k of [0, 1]) s.quad(rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i])
+  }
+  // Closed below, or it would only cast the outline of a shadow.
+  const under = row(0, 0, 0, -1)
+  for (let i = 1; i < 7; i++) s.tri(under[0], under[i], under[i + 1])
   return s
 }
 
@@ -253,6 +265,8 @@ const letters = {
   D: [0.95, [[0, 0], [0, 1.4], ...arc(0.35, 0.7, 0.6, 0.7, 90, -90, 10), [0, 0]]],
   E: [0.8, [[0.8, 1.4], [0, 1.4], [0, 0], [0.8, 0]], [[0, 0.72], [0.65, 0.72]]],
   F: [0.8, [[0.8, 1.4], [0, 1.4], [0, 0]], [[0, 0.72], [0.65, 0.72]]],
+  G: [1, [...arc(0.55, 0.7, 0.55, 0.7, 48, 330, 12), [1.02, 0.66], [0.6, 0.66]]],
+  H: [0.95, [[0, 0], [0, 1.4]], [[0.95, 0], [0.95, 1.4]], [[0, 0.72], [0.95, 0.72]]],
   I: [0, [[0, 0], [0, 1.4]]],
   J: [0.65, [[0.65, 1.4], ...arc(0.32, 0.34, 0.33, 0.34, 0, -170)]],
   K: [0.85, [[0, 0], [0, 1.4]], [[0.82, 1.4], [0, 0.6]], [[0.28, 0.86], [0.85, 0]]],
@@ -262,9 +276,12 @@ const letters = {
   O: [1.1, arc(0.55, 0.7, 0.55, 0.7, 0, 360, 16)],
   P: [0.82, [[0, 0], ...bowl]],
   R: [0.85, [[0, 0], ...bowl], [[0.4, 0.68], [0.85, 0]]],
+  S: [0.85, [...arc(0.43, 1.05, 0.38, 0.35, 35, 270), ...arc(0.43, 0.35, 0.42, 0.35, 90, -145)]],
   T: [0.95, [[0, 1.4], [0.95, 1.4]], [[0.475, 1.4], [0.475, 0]]],
   U: [0.95, [[0, 1.4], ...arc(0.475, 0.475, 0.475, 0.475, 180, 360), [0.95, 1.4]]],
   V: [0.95, [[0, 1.4], [0.475, 0], [0.95, 1.4]]],
+  W: [1.35, [[0, 1.4], [0.34, 0], [0.675, 1], [1.01, 0], [1.35, 1.4]]],
+  Y: [0.95, [[0, 1.4], [0.475, 0.7], [0.95, 1.4]], [[0.475, 0.7], [0.475, 0]]],
   Z: [0.85, [[0, 1.4], [0.85, 1.4], [0, 0], [0.85, 0]]],
 }
 
@@ -288,9 +305,9 @@ export class Parts {
     this.m = old
   }
 
-  // rot turns the shape, then turn spins it around y. rough 0 is a mirror and 1 is chalk.
-  // low darkens its foot, tip is the colour it fades to, lift tips its shading towards the sky.
-  add(s, [x, y, z], color, { rot = [0, 0, 0], turn = 0, rough = 0.42, low = 1, tip = color, lift = 0 } = {}) {
+  // rot turns the shape, then turn spins it around y. rough says what the surface is made of (see paint in look.js).
+  // low darkens its foot and tip is the colour it fades to at the top.
+  add(s, [x, y, z], color, { rot = [0, 0, 0], turn = 0, rough = 0.6, low = 1, tip = color } = {}) {
     Q.setFromEuler(E.set(...rot)).premultiply(Spin.setFromAxisAngle(Up, turn))
     const m = new Matrix4().compose(P.set(x, y, z), Q, One).premultiply(this.m)
     N3.getNormalMatrix(m)
@@ -302,7 +319,6 @@ export class Parts {
     for (let v = 0; v < s.p.length; v += 3) {
       A.fromArray(s.p, v).applyMatrix4(m)
       B.fromArray(s.n, v).applyMatrix3(N3).normalize()
-      if (lift) (B.y = Math.abs(B.y) + lift), B.normalize()
       const k = (s.p[v + 1] - min) / (max - min || 1)
       this.p.push(A.x, A.y, A.z)
       this.n.push(B.x, B.y, B.z)
@@ -321,12 +337,21 @@ export class Parts {
     return this
   }
 
+  slab([w, h, d, r], at, color, o = {}) {
+    return this.add(slab(w, h, d, r, o.b), at, color, o)
+  }
+
+  // Paint on the road.
+  mark(w, d, at, color, o) {
+    return this.add(plate(w, d), at, color, o)
+  }
+
   box([w, h, d], at, color, o = {}) {
     return this.add(box(w, h, d, o.b), at, color, o)
   }
 
   cyl([r0, r1, h], at, color, o = {}) {
-    return this.add(cyl(r0, r1, h, o.seg, o.b, o.groove), at, color, o)
+    return this.add(cyl(r0, r1, h, o.seg, o.b), at, color, o)
   }
 
   ball(r, at, color, o = {}) {

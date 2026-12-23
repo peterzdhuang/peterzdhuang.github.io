@@ -1,10 +1,10 @@
 import './style.css'
-import { Box3, PerspectiveCamera, Plane, Raycaster, Scene, Timer, Vector2, Vector3, WebGLRenderer } from 'three'
+import { PerspectiveCamera,Plane, Raycaster, Scene, Timer, Vector2, Vector3, WebGLRenderer } from 'three'
 import { build } from './buildings.js'
 import { ground } from './ground.js'
-import { lights, studio, TiltShift, wind } from './look.js'
-import { plant } from './nature.js'
+import { Lens, lights, studio, wind } from './look.js'
 import { places } from './places.js'
+import { street } from './street.js'
 import { hideHint, isOpen, moveSign, open, setNear } from './ui.js'
 import { Walker } from './walker.js'
 import { half, survey } from './world.js'
@@ -18,24 +18,24 @@ function start() {
 
   const scene = new Scene()
   scene.environment = studio(renderer)
-  scene.environmentIntensity = 0.42
+  scene.environmentIntensity = 0.62
   const light = lights(innerWidth < 700 ? 1024 : 2048)
   scene.add(light)
 
+  ground(scene)
   const town = build(scene)
-  plant(scene)
-  survey()
-  scene.add(ground())
-
-  const walker = new Walker(5.9, 3.4)
+  const cars = street(scene)
+  const walker = new Walker(-6.9, 15.25)
   scene.add(walker.toy.g)
+  survey(walker.at)
 
-  // A long lens from high up: this is what makes the town look tiny.
-  const camera = new PerspectiveCamera(29, 1, 6, 80)
-  const lens = new TiltShift(renderer)
+  // A long lens from high up: you look down at the city like at a model on a table.
+  const camera = new PerspectiveCamera(24, 1, 1, 100)
+  const lens = new Lens(renderer, innerWidth < 700 ? { spots: 18, touches: 7 } : {})
   const focus = new Vector3().copy(walker.at)
-  const tilt = (44 * Math.PI) / 180
-  const near = 24.5
+  const sharp = new Vector3()
+  const tilt = (50 * Math.PI) / 180
+  const near = 43
   let far = near
   let sharpness = 1
   const ray = new Raycaster()
@@ -55,9 +55,11 @@ function start() {
     renderer.setSize(w, h, false)
     lens.setSize(Math.round(w * ratio), Math.round(h * ratio))
     camera.aspect = w / h
+    // A phone held upright steps back until a whole building fits across.
+    far = Math.max(near, 11.5 / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect))
+    camera.near = far - 24
+    camera.far = far + 50
     camera.updateProjectionMatrix()
-    // A phone held upright steps back until a whole house fits across.
-    far = Math.max(near, 8.6 / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect))
     aim(0, 0)
     light.cover([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => {
       ray.setFromCamera(new Vector2(u, v), camera)
@@ -77,18 +79,10 @@ function start() {
   addEventListener('keyup', (e) => keys.delete(e.code))
   addEventListener('blur', () => keys.clear())
 
-  const boxes = places.map(({ at: [x, z], size: [w, h, d] }) => new Box3(new Vector3(x - w / 2, 0, z - d / 2), new Vector3(x + w / 2, h, z + d / 2)))
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button) return
     ray.setFromCamera(new Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera)
-    const hit = new Vector3()
-    let spot = ray.ray.intersectPlane(floor, hit)
-    let best = Infinity
-    boxes.forEach((b, i) => {
-      const p = ray.ray.intersectBox(b, new Vector3())
-      const d = p?.distanceTo(ray.ray.origin)
-      if (d < best) (best = d), (spot = places[i])
-    })
+    let spot = town.hit(ray) ?? ray.ray.intersectPlane(floor, new Vector3())
     if (!spot) return
     hideHint()
     if (spot.door) {
@@ -122,12 +116,13 @@ function start() {
     for (const k of keys) (push.x += moves[k][0]), (push.z += moves[k][1])
     if (isOpen()) keys.clear()
     walker.update(dt, push)
-    if (!calm.matches) (wind.value += dt), town.update(dt)
+    if (!calm.matches) (wind.value += dt), town.update(dt), cars.drive(dt, walker.at)
+    cars.dodge(walker.at)
 
     focus.lerp(walker.at, 1 - Math.exp(-dt * 6))
-    const x = Math.max(-half.x + 8, Math.min(half.x - 8, focus.x))
-    // Looks a step ahead of the walker, so the place you stand at fits in the picture.
-    const z = Math.max(-half.z + 7, Math.min(half.z - 6, focus.z)) - 1
+    const x = Math.max(-half.x + 7, Math.min(half.x - 7, focus.x))
+    // Looks at the walker, or a step past them on the front street, so the edge of the model and the table show.
+    const z = Math.max(-half.z + 7, Math.min(half.z - 5, focus.z)) - 0.6 + 1.5 * Math.max(0, Math.min(1, (focus.z - 8) / 7))
     aim(x, z)
     light.follow(x, z)
 
@@ -139,7 +134,7 @@ function start() {
       moveSign(((pin.x + 1) / 2) * innerWidth, ((1 - pin.y) / 2) * innerHeight)
     }
 
-    lens.render(scene, camera)
+    lens.render(scene, camera, sharp.set(walker.at.x, 0.8, walker.at.z))
 
     // Slow machine: draw fewer dots instead of dropping frames.
     slow = real > 0.021 ? slow + 1 : Math.max(0, slow - 2)

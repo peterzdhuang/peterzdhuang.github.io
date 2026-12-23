@@ -1,56 +1,30 @@
-// The map: where the paths, the water and the solid things are, and how to walk between them.
+// The city map: streets, blocks, the river and the solid things, and how to walk between them.
 // x runs west to east, z runs north to south, one unit is about one step.
-import { CatmullRomCurve3, DataTexture, LinearFilter, RGBAFormat, Vector3 } from 'three'
+export const half = { x: 30, z: 21 }
 
-export const half = { x: 31, z: 23 }
+// Streets by the middle of the road. Each has a lane each way and a sidewalk on both sides.
+export const lane = 1.5
+export const walk = 1.25
+export const curb = 0.1
+export const streets = { across: [-9.85, 3.85, 17.55], down: [-15.75, 0.75, 27.25] }
+export const river = { x: 14, half: 2.5 }
 
-const curve = (points, step = 0.5) => {
-  const c = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)))
-  return c.getSpacedPoints(Math.ceil(c.getLength() / step)).map((p) => [p.x, p.z])
+// The blocks between the roads: [west, east, north, south].
+const columns = [[-30, -17.25], [-14.25, -0.75], [2.25, 11.5], [16.5, 25.75]]
+const rows = [[-21, -11.35], [-8.35, 2.35], [5.35, 16.05]]
+export const blocks = rows.flatMap((r) => columns.map((c) => [...c, ...r]))
+export const edges = [[28.75, 30, -21, 19.05], [-30, 11.5, 19.05, 21], [16.5, 30, 19.05, 21]]
+
+// Roads lie a little lower than the sidewalks.
+export function floorAt(x, z) {
+  const road = Math.min(...streets.across.map((c) => Math.abs(z - c)), z < 19 ? Math.min(...streets.down.map((c) => Math.abs(x - c))) : 9)
+  return -curb * Math.min(1, Math.max(0, (lane - road) / 0.2 + 0.5))
 }
-
-// Dirt paths, each with half its width. Their edges wander a little, like a path worn by feet.
-export const wander = (x, z) => 0.09 * Math.sin(x * 2.3 + Math.sin(z * 1.7) * 1.6) + 0.07 * Math.sin(z * 2.9 + Math.sin(x * 1.3) * 1.9)
-export const paths = [
-  [0.66, [[-26, -9.3], [-21.5, -8.9], [-15, -8.1], [-8.5, -8.8], [-2, -8.2], [5, -8.9], [11.5, -8.3], [20, -8.9], [26, -8.3]]],
-  [0.66, [[-26, 3.8], [-20, 3], [-13.5, 3.9], [-7, 3.1], [-1, 3.9], [5, 3.1], [12.6, 3.7], [21, 3.1], [26, 3.9]]],
-  [0.64, [[-23.5, 14], [-22.5, 17.2], [-16, 17.7], [-8, 17.9], [1, 16.5], [9.6, 17.5], [18.5, 16.8], [25, 15.4]]],
-  [0.55, [[-14.6, -8.2], [-13.7, -3], [-14.3, 3.8]]],
-  [0.55, [[-1.4, -8.3], [-0.9, -3], [-1.6, 3.8]]],
-  [0.55, [[15.8, -8.7], [16.4, -3], [15.4, 3.4], [13.9, 9.5], [13.8, 17]]],
-  [0.55, [[-6.4, 3.2], [-5.6, 8.6], [-7.2, 13], [-6.6, 17.9]]],
-  [0.5, [[-24.8, 3.6], [-25.4, 9], [-23.4, 14.2]]],
-  // Short ways up to the two doors without paving.
-  [0.5, [[5, 3.1], [4.9, 0.2]]],
-  [0.5, [[21, 3.1], [21, -0.4]]],
-  // The building site is one wide patch of dirt.
-  [0.7, [[-8.5, -8.8], [-8.5, -12]]],
-  [1.65, [[-11.5, -15.6], [-5.5, -15.6]]],
-  [1.65, [[-11.5, -13.2], [-5.5, -13.2]]],
-].map(([width, points]) => ({ width, points: curve(points) }))
-
-// The river runs north to south, so its middle is one x for every z.
-const bends = [[-30, 10.8], [-22, 10.8], [-15, 10.1], [-8.5, 11.5], [-2, 12.8], [4, 12.5], [11, 10.2], [17.5, 9.6], [23, 10.4], [30, 10.4]]
-export const bank = 1.9
-export function river(z) {
-  let i = 0
-  while (i < bends.length - 2 && z > bends[i + 1][0]) i++
-  const [a, b] = [bends[i], bends[i + 1]]
-  const t = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0])))
-  return a[1] + (b[1] - a[1]) * t * t * (3 - 2 * t)
-}
-export const bridges = [-8.35, 3.65, 17.45].map((z) => ({ z, half: 1.15 }))
 
 // Things you cannot walk through: boxes {x, z, w, d} and discs {x, z, r}.
 export const solids = []
-export const block = (x, z, w, d, shade = true) => solids.push({ x, z, w: w / 2, d: d / 2, shade })
+export const block = (x, z, w, d) => solids.push({ x, z, w: w / 2, d: d / 2 })
 export const disc = (x, z, r) => solids.push({ x, z, r })
-
-// Soft dark spots painted on the ground under things you can walk through, like tall grass.
-export const shades = []
-
-// Boxes you can walk on but where nothing grows: paving and the badminton court.
-export const bare = []
 
 // How far a point is from a solid. Below zero is inside.
 const gap = (s, x, z) => {
@@ -59,24 +33,13 @@ const gap = (s, x, z) => {
   const dz = Math.abs(z - s.z) - s.d
   return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0)
 }
-
-const line = (points, x, z) => {
-  let best = Infinity
-  for (let i = 1; i < points.length; i++) {
-    const [ax, az] = points[i - 1]
-    const [bx, bz] = points[i]
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)))
-    best = Math.min(best, Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t))
-  }
-  return best
-}
-export const toPath = (x, z) => paths.reduce((d, p) => Math.min(d, line(p.points, x, z) - p.width), Infinity) + wander(x, z)
-export const toWater = (x, z) => Math.abs(x - river(z)) - bank
 export const toSolid = (x, z) => solids.reduce((d, s) => Math.min(d, gap(s, x, z)), Infinity)
-export const toBare = (x, z) => bare.reduce((d, s) => Math.min(d, gap(s, x, z)), Infinity)
+const toWater = (x) => Math.abs(x - river.x) - river.half
+const bridge = (z, r) => streets.across.find((c) => Math.abs(z - c) < lane + walk - 0.2 - r)
 
 // Moves a walker of radius r out of anything solid, so it slides along walls.
 export const body = 0.34
+const rim = 0.5
 export function slide(p, r = body) {
   for (let pass = 0; pass < 3; pass++)
     for (const s of solids) {
@@ -95,29 +58,31 @@ export function slide(p, r = body) {
       p.x += (nx / l) * d
       p.z += (nz / l) * d
     }
-  if (toWater(p.x, p.z) < r) {
-    const b = bridges.find((b) => Math.abs(p.z - b.z) < b.half)
-    if (b) p.z = Math.max(b.z - b.half + r, Math.min(b.z + b.half - r, p.z))
-    else p.x = river(p.z) + Math.sign(p.x - river(p.z) || 1) * (bank + r)
+  if (toWater(p.x) < r && bridge(p.z, 0) === undefined) p.x = river.x + Math.sign(p.x - river.x || 1) * (river.half + r)
+  else if (toWater(p.x) < r) {
+    const wide = lane + walk - 0.2 - r
+    const c = bridge(p.z, 0)
+    p.z = Math.max(c - wide, Math.min(c + wide, p.z))
   }
-  p.x = Math.max(-half.x + 1.4, Math.min(half.x - 1.4, p.x))
-  p.z = Math.max(-half.z + 1.4, Math.min(half.z - 1.4, p.z))
+  p.x = Math.max(-half.x + rim, Math.min(half.x - rim, p.x))
+  p.z = Math.max(-half.z + rim, Math.min(half.z - rim, p.z))
   return p
 }
 
 // A coarse grid of free spots, used to find a way around things.
 const cell = 0.5
 const cols = Math.round((half.x * 2) / cell)
-const rows = Math.round((half.z * 2) / cell)
+const lines = Math.round((half.z * 2) / cell)
 const spot = (i) => ({ x: ((i % cols) + 0.5) * cell - half.x, z: (Math.floor(i / cols) + 0.5) * cell - half.z })
 const index = (x, z) =>
-  Math.max(0, Math.min(rows - 1, Math.floor((z + half.z) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((x + half.x) / cell)))
+  Math.max(0, Math.min(lines - 1, Math.floor((z + half.z) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((x + half.x) / cell)))
 let free
-export function survey() {
-  free = Uint8Array.from({ length: cols * rows }, (_, i) => {
+// home: a spot on the street. Only spots you can reach from there count as free, not corners closed off by trees.
+export function survey(home) {
+  free = Uint8Array.from({ length: cols * lines }, (_, i) => {
     const { x, z } = spot(i)
-    const inside = Math.abs(x) < half.x - 1.4 && Math.abs(z) < half.z - 1.4
-    return inside && (toWater(x, z) > body || bridges.some((b) => Math.abs(z - b.z) < b.half - body)) ? 1 : 0
+    const inside = Math.abs(x) < half.x - rim && Math.abs(z) < half.z - rim
+    return inside && (toWater(x) > body || bridge(z, body) !== undefined) ? 1 : 0
   })
   for (const s of solids) {
     const [w, d] = [(s.r ?? s.w) + body, (s.r ?? s.d) + body]
@@ -128,6 +93,12 @@ export function survey() {
         if (gap(s, p.x, p.z) < body) free[i] = 0
       }
   }
+  const reached = new Uint8Array(free.length)
+  const todo = [index(home.x, home.z)]
+  reached[todo[0]] = 1
+  for (const i of todo)
+    for (const j of [i - cols, i + cols, i % cols ? i - 1 : i, (i + 1) % cols ? i + 1 : i]) if (free[j] && !reached[j]) (reached[j] = 1), todo.push(j)
+  free = reached
 }
 
 const clear = (a, b) => {
@@ -152,8 +123,8 @@ export function route(from, to) {
   const goalFree = free[index(to.x, to.z)]
   const goal = goalFree ? index(to.x, to.z) : nearestFree(to)
   const start = free[index(from.x, from.z)] ? index(from.x, from.z) : nearestFree(from)
-  const cost = new Float32Array(cols * rows).fill(Infinity)
-  const next = new Int32Array(cols * rows).fill(-1)
+  const cost = new Float32Array(cols * lines).fill(Infinity)
+  const next = new Int32Array(cols * lines).fill(-1)
   const lanes = [[goal]]
   cost[goal] = 0
   for (let lane = 0; lane < lanes.length && cost[start] === Infinity; lane++)
@@ -185,58 +156,4 @@ export function route(from, to) {
     i = k + 1
   }
   return way
-}
-
-// One small picture of the whole map for the ground shader:
-// red = distance to a path, green = soft shade near things, blue = big patches of tone, alpha = distance to the water.
-export function mapTexture(texels = 8) {
-  const w = half.x * 2 * texels
-  const h = half.z * 2 * texels
-  const red = new Float32Array(w * h).fill(1)
-  const shade = new Float32Array(w * h).fill(1)
-  const near = (x0, x1, z0, z1, fn) => {
-    const [i0, i1] = [Math.max(0, Math.floor((x0 + half.x) * texels)), Math.min(w - 1, Math.ceil((x1 + half.x) * texels))]
-    const [j0, j1] = [Math.max(0, Math.floor((z0 + half.z) * texels)), Math.min(h - 1, Math.ceil((z1 + half.z) * texels))]
-    for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++) fn(j * w + i, (i + 0.5) / texels - half.x, (j + 0.5) / texels - half.z)
-  }
-  for (const { width, points } of paths)
-    for (let k = 1; k < points.length; k++) {
-      const [a, b] = [points[k - 1], points[k]]
-      const m = width + 1.2
-      near(Math.min(a[0], b[0]) - m, Math.max(a[0], b[0]) + m, Math.min(a[1], b[1]) - m, Math.max(a[1], b[1]) + m, (i, x, z) => {
-        red[i] = Math.min(red[i], line([a, b], x, z) - width)
-      })
-    }
-  for (const s of solids) {
-    if (s.shade === false) continue
-    const reach = Math.max(0.3, Math.min(1.5, (s.r ?? Math.min(s.w, s.d)) * 1.1))
-    const [sw, sd] = [s.r ?? s.w, s.r ?? s.d]
-    near(s.x - sw - reach, s.x + sw + reach, s.z - sd - reach, s.z + sd + reach, (i, x, z) => {
-      const t = Math.min(1, Math.max(0, 1 - gap(s, x, z) / reach))
-      shade[i] *= 1 - 0.62 * t * t
-    })
-  }
-  for (const s of shades)
-    near(s.x - s.r, s.x + s.r, s.z - s.r, s.z + s.r, (i, x, z) => {
-      const t = Math.max(0, 1 - Math.hypot(x - s.x, z - s.z) / s.r)
-      shade[i] *= 1 - s.dark * t
-    })
-  const data = new Uint8Array(w * h * 4)
-  for (let j = 0; j < h; j++) {
-    const z = (j + 0.5) / texels - half.z
-    for (let i = 0; i < w; i++) {
-      const k = j * w + i
-      const x = (i + 0.5) / texels - half.x
-      const tone = Math.sin(x * 0.42 + Math.sin(z * 0.31) * 1.7) + Math.sin(z * 0.53 + Math.sin(x * 0.27) * 1.9)
-      data[k * 4] = 127.5 + 127.5 * Math.max(-1, Math.min(1, red[k] + wander(x, z)))
-      data[k * 4 + 1] = 255 * shade[k]
-      data[k * 4 + 2] = 127.5 + 63 * tone
-      data[k * 4 + 3] = 127.5 + 127.5 * Math.max(-1, Math.min(1, toWater(x, z)))
-    }
-  }
-  const t = new DataTexture(data, w, h, RGBAFormat)
-  t.magFilter = t.minFilter = LinearFilter
-  t.needsUpdate = true
-  return t
 }
