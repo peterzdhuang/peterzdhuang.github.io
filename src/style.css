@@ -1,0 +1,274 @@
+:root {
+  --ink: #2b2016;
+  --paper: #f8efdc;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Quicksand, Nunito, system-ui, sans-serif;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #8cc42b;
+}
+
+#town {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: pointer;
+}
+
+header {
+  position: fixed;
+  z-index: 1;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 800;
+  text-shadow: 0 2px 0 #0005, 0 0 14px #0006;
+}
+
+header a,
+#hint {
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+  box-shadow: 0 3px 0 #0003, 0 6px 16px #0003;
+  pointer-events: auto;
+}
+
+header a:hover {
+  background: #fff;
+  text-decoration: underline;
+}
+
+#hint {
+  position: fixed;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
+#hint.gone {
+  opacity: 0;
+}
+
+#sign {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 2px;
+  padding: 9px 16px 10px;
+  border: 0;
+  border-top: 6px solid var(--tone);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #0003, 0 8px 20px #0004;
+  will-change: transform;
+}
+
+#sign[hidden] {
+  display: none;
+}
+
+#sign::after {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  translate: -50% 0;
+  border: 9px solid transparent;
+  border-bottom-color: var(--tone);
+  border-top: 0;
+}
+
+#sign b {
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+#sign span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 1px 6px 2px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  text-align: center;
+}
+
+:focus-visible {
+  outline: 3px solid #1558b0;
+  outline-offset: 3px;
+}
+
+#card {
+  width: min(460px, calc(100vw - 28px));
+  max-height: min(78vh, 660px);
+  margin: auto max(28px, calc(50vw - 640px)) auto auto;
+  padding: 24px 28px 26px;
+  overflow: auto;
+  border: 0;
+  border-top: 10px solid var(--tone);
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.05rem;
+  line-height: 1.5;
+  box-shadow: 0 6px 0 #0003, 0 24px 60px #0006;
+}
+
+#card::backdrop {
+  background: #0003;
+}
+
+#card form {
+  float: right;
+  margin: -8px -12px 0 10px;
+}
+
+#card form button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #0000000f;
+  color: inherit;
+  font: 700 1.6rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#card form button:hover {
+  background: #0002;
+}
+
+#card h2 {
+  margin: 0 0 4px;
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+#card p {
+  margin: 10px 0;
+}
+
+#card .meta {
+  margin-top: 0;
+  color: #6b5a48;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+#card .meta span {
+  white-space: nowrap;
+}
+
+#card ul {
+  margin: 12px 0 0;
+  padding-left: 1.1em;
+}
+
+#card li {
+  margin: 8px 0;
+}
+
+#card li::marker {
+  color: var(--tone);
+}
+
+#card a {
+  color: #1558b0;
+  font-weight: 700;
+}
+
+#card .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 0;
+}
+
+#card .links a {
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  text-decoration: none;
+}
+
+#card .links a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  #card {
+    width: calc(100vw - 20px);
+    max-height: 66vh;
+    margin: auto auto 10px;
+    padding: 20px 20px 24px;
+  }
+
+  h1 {
+    font-size: 1.25rem;
+  }
+
+  header a {
+    font-size: 0.88rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #card[open] {
+    animation: rise 0.22s ease-out;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.98);
+    }
+  }
+}

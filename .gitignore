@@ -1,0 +1,8 @@
+node_modules
+dist
+test-results
+.DS_Store
+# Third-party reference pictures: never commit or publish these.
+docs/style/refs/
+# Round screenshots stay on disk, so the public history stays small.
+shots/**/*.png

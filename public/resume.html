@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Peter Huang · resume</title>
+    <meta name="description" content="Resume of Peter Huang: distributed systems, cloud infrastructure, data engines." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237cc51f'/%3E%3Cpath d='M7 16v9h18v-9' fill='%23fff4dc'/%3E%3Cpath d='M4 17 16 6l12 11z' fill='%23e8503a'/%3E%3Cpath d='M13 18h6v7h-6z' fill='%232f6fd0'/%3E%3C/svg%3E" />
+    <style>
+      body { max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; font: 1rem/1.55 system-ui, sans-serif; color: #1d2430; background: #fff; }
+      h1 { margin: 0; font-size: 2.2rem; line-height: 1.1; }
+      h2 { margin: 2.2rem 0 0.6rem; padding-bottom: 0.25rem; border-bottom: 2px solid #7cc51f; font-size: 1.2rem; }
+      h3 { margin: 1.3rem 0 0; font-size: 1.05rem; }
+      p { margin: 0.35rem 0; }
+      ul { margin: 0.4rem 0; padding-left: 1.2rem; }
+      li { margin: 0.35rem 0; }
+      a { color: #1558b0; }
+      .meta { color: #55606f; }
+      @media print { body { padding: 0; font-size: 0.85rem; } .town { display: none; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Peter Huang</h1>
+      <p>Distributed Systems | Cloud Infrastructure | Data Engines</p>
+      <p>
+        <a href="mailto:peterzdhuang@gmail.com">peterzdhuang@gmail.com</a> ·
+        <a href="https://github.com/peterzdhuang">github.com/peterzdhuang</a> ·
+        <a href="https://linkedin.com/in/peterzdhuang">linkedin.com/in/peterzdhuang</a>
+      </p>
+      <p class="town"><a href="/">Walk around the 3D town instead</a></p>
+
+      <h2>Education</h2>
+      <h3>University of Alberta</h3>
+      <p class="meta">B.Sc. in Computer Science · Edmonton, AB · Expected graduation Dec 2027</p>
+
+      <h2>Experience</h2>
+      <h3>Amazon</h3>
+      <p class="meta">Software Development Engineer Intern · Vancouver, BC · Sept 2026 – Present</p>
+      <ul>
+        <li>Sustained 14B+ daily peak transactions across Tier-1 Java microservices for pricing, catalog availability, and buyability across billions of ASINs, optimizing high-throughput request handling and concurrency.</li>
+        <li>Reduced on-call escalation rates from 35% to 12% by building an agentic runbook auditor (Amazon Bedrock, Java) that validates playbooks against ticket resolution comments and deploys fixes (45 fixes shipped).</li>
+        <li>Automated 40%+ of live incident triage by engineering an autonomous incident-response agent (Amazon Bedrock, AWS Lambda, DynamoDB) that triages live alarms and executes runbooks to cut on-call triage time.</li>
+      </ul>
+      <h3>Confluent</h3>
+      <p class="meta">Software Developer Intern · Toronto, ON · May 2026 – Aug 2026</p>
+      <ul>
+        <li>Drove a 25% reduction in production incidents by engineering a Go chaos-engineering Kubernetes platform on GCP (GKE), AWS, and Azure, fault-injecting 10+ distributed failure modes to validate recovery and data durability.</li>
+        <li>Reduced Kubernetes failover latency by 94% across 3 core production operators by root-causing leader-election bottlenecks and strengthening high availability, state recovery, and fault tolerance for streaming workloads.</li>
+        <li>Increased multi-cluster resource utilization by 20% by adding node-pool visibility to a custom Kubernetes scheduler in Go to optimize multi-dimensional bin packing for Apache Kafka and Flink workloads.</li>
+        <li>Accelerated on-call triage and fault injection by building a self-service Go/Python CLI and custom MCP server exposing Chaos Mesh to Vertex AI agents, enforcing grounded execution.</li>
+      </ul>
+      <h3>PCL Construction</h3>
+      <p class="meta">Software Developer Intern · Edmonton, AB · Sept 2025 – Apr 2026</p>
+      <ul>
+        <li>Slashed $100K/yr in operational costs and cut latency by 30% by shipping a C#/.NET internal stock-purchasing platform for 10,000+ employees with Redis caching on hot documents and transactional consistency.</li>
+        <li>Cut HR ticket processing time by 80% by deploying a grounded Azure policy assistant, eliminating repetitive manual escalations.</li>
+      </ul>
+      <h3>Piko Digital</h3>
+      <p class="meta">Software Developer Intern · Remote · May 2025 – Aug 2025</p>
+      <ul>
+        <li>Lifted user engagement by 50% by building Java Spring Boot microservices on AWS for feature extraction feeding a personalized recommendation engine.</li>
+        <li>Ingested 100GB+/day of user-event telemetry by engineering a high-throughput Python and SQL ETL pipeline to power low-latency, real-time model retraining.</li>
+      </ul>
+
+      <h2>Open source</h2>
+      <h3>Apache Kafka</h3>
+      <p class="meta">Java</p>
+      <ul>
+        <li>Prevented configuration drift across distributed Kafka Streams deployments by implementing an automated compliance verification check and foundational configuration framework (<a href="https://github.com/apache/kafka/pull/22831">PR #22831</a>).</li>
+        <li>Hardened the modernized async consumer by developing systematic verification for ListOffsets request building across complex transaction isolation levels (<a href="https://github.com/apache/kafka/pull/22667">PR #22667</a>).</li>
+      </ul>
+
+      <h2>Project</h2>
+      <h3>Audio Jev</h3>
+      <p class="meta">C++, ONNX Runtime, Conformer</p>
+      <p>Say one word, give it a list of options, and it shows live confidences for each option. <a href="https://web-production-fb7b09d4.up.railway.app">Live demo</a>.</p>
+
+      <h2>Skills</h2>
+      <p><strong>Languages:</strong> C++ (C++17/20), Java, Go, Python, SQL, C#, TypeScript</p>
+      <p><strong>Distributed systems and cloud:</strong> Kubernetes, Linux, AWS, GCP, Azure, Apache Kafka, Apache Flink, Chaos Engineering, Microservices, gRPC/REST, Docker, CI/CD, Prometheus/Grafana</p>
+      <p><strong>Data engines and core concepts:</strong> Concurrency &amp; Multithreading, Distributed Consensus, Fault Tolerance, Memory Management, Storage &amp; Query Execution, PostgreSQL, Redis, ETL, LLM/MCP Tooling</p>
+
+      <h2>Outside of code</h2>
+      <p>Badminton, bouldering and making watches.</p>
+    </main>
+  </body>
+</html>
