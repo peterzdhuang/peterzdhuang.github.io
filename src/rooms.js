@@ -8,53 +8,70 @@ import { cream, glow, gold, ink, lampAt, spotOf, wall } from './kit.js'
 import { dimmer, lamps } from './lamps.js'
 import { paint } from './look.js'
 import { Parts } from './shapes.js'
+import { heart, star, stick } from './things.js'
 import { decks } from './world.js'
 
 const PI = Math.PI
 const { clamp, lerp, smootherstep } = MathUtils
 const THICK = 0.18
 
-// The floor and the walls of a room. style: wall, dado (the lower half), floor (two tones), cap, sill.
+// The edge of a plywood wall from above, with its thin layers. It runs along x.
+const ply = (p, at, turn, long) => p.at(at, turn, () => {
+  for (const [i, tone] of ['#f0d0a0', '#a8703c', '#f0d0a0'].entries()) p.box([long, 0.035, 0.066], [0, 0, (i - 1) * 0.066], tone, { b: 0, of: 'wood', rough: 0.7 })
+})
+// Wallpaper has small prints in rows.
+const prints = [
+  [Array.from({ length: 8 }, (_, i) => [Math.cos((i * PI) / 4) * 0.05, Math.sin((i * PI) / 4) * 0.05, 0])],
+  star(0.085),
+  heart(0.07),
+]
+
+// The floor and the walls of a room, like in a doll's house: plywood with wallpaper, and lolly sticks on the floor.
+// style: wall, dado (the lower half), floor (two tones), cap (the low walls on your side), rail.
 function shell(p, { w, d, far, door, gap, style }) {
-  const { wall: paper = '#f3dfb8', dado = '#b9754a', floor = ['#d29a63', '#c78c56'], cap = '#6b4636', sill = cap, tiles = 0, rail = cream } = style
-  const back = -d / 2 + THICK / 2, side = far * (w / 2 - THICK / 2)
-  p.box([w - 0.1, 0.04, d - 0.1], [0, FLOOR - 0.03, 0], floor[1], { b: 0 })
+  const { wall: paper = '#f3dfb8', dado = '#b9754a', floor = ['#d29a63', '#c78c56'], cap = '#6b4636', tiles = 0, rail = cream } = style
+  const back = -d / 2 + THICK / 2, side = far * (w / 2 - THICK / 2), painted = { of: 'painted' }
+  p.box([w - 0.1, 0.04, d - 0.1], [0, FLOOR - 0.03, 0], tiles ? floor[1] : '#7a4c2a', { b: 0 })
   if (tiles) {
     // Square tiles in two tones.
     const [nx, nz] = [Math.round((w - 0.3) / tiles), Math.round((d - 0.3) / tiles)], [a, b] = [(w - 0.3) / nx, (d - 0.3) / nz]
     for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) p.box([a - 0.015, 0.03, b - 0.015], [-w / 2 + 0.15 + (i + 0.5) * a, FLOOR - 0.015, -d / 2 + 0.15 + (k + 0.5) * b], floor[(i + k) % 2], { b: 0.01, rough: 0.35 })
   } else {
-    const n = Math.round((d - 0.3) / 0.3), deep = (d - 0.3) / n
+    const n = Math.round((d - 0.3) / 0.36), deep = (d - 0.3) / n
     for (let k = 0; k < n; k++) {
-      // Boards, each row cut somewhere else.
+      // Two sticks in each row, and each row meets somewhere else.
       const z = -d / 2 + 0.15 + (k + 0.5) * deep, cut = (((k * 7) % 5) / 5 - 0.4) * (w - 0.8)
-      for (const [x0, x1, t] of [[-w / 2 + 0.15, cut, k % 2], [cut, w / 2 - 0.15, (k + 1) % 2]]) p.box([x1 - x0 - 0.015, 0.03, deep - 0.015], [(x0 + x1) / 2, FLOOR - 0.015, z], floor[t], { b: 0.01, rough: 0.45 })
+      for (const [x0, x1, t] of [[-w / 2 + 0.1, cut, k % 2], [cut, w / 2 - 0.1, (k + 1) % 2]]) stick(p, [(x0 + x1) / 2, FLOOR - 0.015, z], x1 - x0 - 0.01, { wide: deep - 0.012, thick: 0.03, tone: floor[t], rough: 0.5 })
     }
   }
-  p.box([w, TALL, THICK], [0, FLOOR, back], paper, { b: 0.03, rough: 0.8 })
-  p.box([THICK, TALL, d], [side, FLOOR, 0], paper, { b: 0.03, rough: 0.8 })
-  // Panels, a rail and a skirting board, all the way along both far walls.
+  p.box([w, TALL, THICK], [0, FLOOR, back], paper, { b: 0.02, rough: 0.8, of: 'card' })
+  p.box([THICK, TALL, d], [side, FLOOR, 0], paper, { b: 0.02, rough: 0.8, of: 'card' })
+  ply(p, [0, FLOOR + TALL, back], 0, w)
+  ply(p, [side, FLOOR + TALL, THICK / 2], PI / 2, d - THICK)
+  // Wallpaper, panels, a rail and a skirting board, all the way along both far walls.
+  const tone = dado && new Color(paper).lerp(new Color(dado), 0.34), print = prints[Math.round(w * 10) % 3]
   const along = (long, at, turn) => p.at(at, turn, () => {
     if (dado) {
-      p.box([long, 0.62, 0.04], [0, FLOOR, 0], dado, { b: 0 })
-      const n = Math.round(long / 0.42)
-      for (let i = 0; i < n; i++) p.box([long / n - 0.09, 0.4, 0.03], [-long / 2 + ((i + 0.5) * long) / n, FLOOR + 0.14, 0.02], dado, { b: 0.013, low: 1.1 })
-      p.box([long, 0.07, 0.1], [0, FLOOR + 0.6, 0.02], rail, { b: 0.03 })
+      p.box([long, 0.62, 0.04], [0, FLOOR, 0], dado, { b: 0, ...painted })
+      const n = Math.round(long / 0.42), m = Math.round(long / 0.36)
+      for (let i = 0; i < n; i++) p.box([long / n - 0.09, 0.4, 0.03], [-long / 2 + ((i + 0.5) * long) / n, FLOOR + 0.14, 0.02], dado, { b: 0.013, low: 1.1, ...painted })
+      p.box([long, 0.07, 0.1], [0, FLOOR + 0.6, 0.02], rail, { b: 0.03, ...painted })
+      for (let k = 0; k < 6; k++) for (let i = 0; i < m - (k % 2); i++) p.folds(print, [-long / 2 + ((i + 0.5 + (k % 2) / 2) * long) / m, FLOOR + 0.82 + k * 0.23, -0.004], tone, { thick: 0.004, of: 'card', rough: 0.8 })
     }
-    p.box([long, 0.1, 0.07], [0, FLOOR, 0.02], rail, { b: 0.028 })
+    p.box([long, 0.1, 0.07], [0, FLOOR, 0.02], rail, { b: 0.028, ...painted })
   })
   along(w - THICK * 2, [0, 0, back + THICK / 2 + 0.01], 0)
   along(d - THICK * 2, [side - far * (THICK / 2 + 0.01), 0, 0], (-far * PI) / 2)
-  p.box([w + 0.08, 0.13, THICK + 0.12], [0, FLOOR + TALL - 0.03, back], cap, { b: 0.055 })
-  p.box([THICK + 0.12, 0.13, d + 0.08], [side, FLOOR + TALL - 0.03, 0], cap, { b: 0.055 })
-  // Low sills on your side, with a gap for the door.
+  // On your side only the foot of the wall is left, with a gap for the door.
   const front = d / 2 - THICK / 2, near = -side
-  p.box([THICK + 0.05, 0.28, d + 0.04], [near, FLOOR - 0.02, 0], sill, { b: 0.07 })
+  p.box([THICK, 0.24, d], [near, FLOOR - 0.02, 0], cap, { b: 0.01, ...painted })
+  ply(p, [near, FLOOR + 0.215, 0], PI / 2, d)
   wall(p, 0, back, w, THICK)
   wall(p, side, 0, THICK, d)
   wall(p, near, 0, THICK, d)
   for (const [a, b] of [[-w / 2, door - gap / 2], [door + gap / 2, w / 2]]) {
-    p.box([b - a + 0.02, 0.28, THICK + 0.05], [(a + b) / 2, FLOOR - 0.02, front], sill, { b: 0.07 })
+    p.box([b - a, 0.24, THICK], [(a + b) / 2, FLOOR - 0.02, front], cap, { b: 0.01, ...painted })
+    ply(p, [(a + b) / 2, FLOOR + 0.216, front], 0, b - a)
     wall(p, (a + b) / 2, front, b - a, THICK)
   }
 }

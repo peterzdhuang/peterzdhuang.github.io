@@ -1,9 +1,10 @@
 // What the city stands on: a play rug with printed roads, felt lawns sewn on top, a felt river, and bridges made of ice lolly sticks.
 import { Mesh } from 'three'
+import { make } from './copies.js'
 import { glow, lampAt, post } from './kit.js'
 import { paint } from './look.js'
-import { Parts, random } from './shapes.js'
-import { button, cap, duck, marble, paperBoat, reel, sew, stick, thread } from './things.js'
+import { random } from './shapes.js'
+import { button, cap, duck, marble, paperBoat, raft, reel, sew, stick, thread } from './things.js'
 import { blocks, curb, edges, half, inMarket, lane, river, streets, walk } from './world.js'
 
 const PI = Math.PI
@@ -113,7 +114,7 @@ function fountain(p, x, z) {
   post(p, x, z, 1.05)
 }
 
-// A strip of blue felt with waves of white yarn. Paper boats and a rubber duck swim on it.
+// A strip of blue felt with waves of white yarn.
 function water(p) {
   patch(p, [quayWest - 0.1, quayEast + 0.1, -half.z - 0.4, half.z + 0.4], blue, { y: floor + 0.3, high: 0.08, round: 0.3 })
   sew(p, [quayWest + 0.02, quayEast - 0.02, -half.z - 0.4, half.z + 0.4], floor + 0.372, { tone: '#cfe6ff' })
@@ -124,17 +125,29 @@ function water(p) {
     if (streets.across.some((c) => Math.abs(z - c) < lane + walk + 0.2)) continue
     p.rod(Array.from({ length: n * 2 + 1 }, (_, k) => [x + (k - n) * 0.13, y, z + (k % 2 ? 0.09 : -0.09)]), 0.032, i % 3 ? '#dcedff' : '#8fc0f4', { sides: 4, rough: 1 })
   }
-  for (const [x, z, turn, tone, trim] of [[13.2, -16.6, 0.5, '#fbf4e4', '#3f86d0'], [14.9, 9.4, 3.5, '#ffd97a', '#e2604c'], [12.9, 12.6, 0.3, '#fbf4e4', '#e2604c']]) p.at([x, y, z], turn, () => paperBoat(p, tone, trim))
 }
 
+// Toys that swim on it: x, z, turn, and what it is.
+const fleet = [
+  [14.2, -3.4, 0.35, duck],
+  [13.2, -16.6, -0.6, (p) => paperBoat(p, '#fbf4e4', '#3f86d0')],
+  [14.7, 9.2, 0.6, (p) => raft(p, '#ffd97a')],
+  [12.9, 12.6, 2.1, (p) => paperBoat(p, '#fbf4e4', '#e2604c')],
+]
+
+// Returns what moves the boats: they rock, and drift up and down the river together.
 export function ground(scene) {
-  const p = new Parts()
-  rug(p)
-  bridges(p)
-  fountain(p, 6.75, 10.4)
-  water(p)
-  p.at([14.2, floor + 0.34, -3.4], 0.35, () => duck(p))
-  const mesh = new Mesh(p.geometry(), paint())
-  mesh.castShadow = mesh.receiveShadow = true
-  scene.add(mesh)
+  const add = (fn) => {
+    const mesh = new Mesh(make(fn), paint())
+    mesh.castShadow = mesh.receiveShadow = true
+    scene.add(mesh)
+    return mesh
+  }
+  add((p) => (rug(p), bridges(p), fountain(p, 6.75, 10.4), water(p)))
+  const boats = fleet.map(([, , , fn]) => add(fn))
+  return (time) => boats.forEach((mesh, i) => {
+    const [x, z, turn] = fleet[i], beat = time * 1.6 + i * 2
+    mesh.position.set(x + Math.sin(time * 0.4 + i) * 0.35, floor + 0.38 + Math.sin(beat) * 0.05, z + Math.sin(time * 0.25) * 1.2)
+    mesh.rotation.set(Math.sin(beat * 0.8) * 0.06, turn + Math.sin(time * 0.5 + i) * 0.3, Math.cos(beat) * 0.1)
+  })
 }

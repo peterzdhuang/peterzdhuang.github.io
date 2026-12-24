@@ -13,6 +13,7 @@ I judge each step myself, against the references in `docs/style/refs-v5/NOTES.md
 | 1 | The bedroom, the play rug, toy materials | 8 | 4 | 3 | 3 | 5 | 4 | 7 | 60 (216) | 227 kB | pass | yes |
 | 2 | All 20 houses are real toys, warm light from the hall | 9 | 5 | 4 | 4 | 6 | 6 | 7 | 60 (224) | 227 kB | pass | yes |
 | 3 | Streets, market, cars and people are toys, and the camera comes close | 9 | 8 | 6 | 7 | 8 | 8 | 8 | 60 (198) | 233 kB | pass | yes |
+| 4 | Rooms like a doll's house, and the toys come alive | 9 | 8 | 8 | 8 | 8 | 9 | 8 | 60 (215) | 238 kB | pass | yes |
 
 ## Notes
 
@@ -26,3 +27,8 @@ They read as toys in the opening and in every street. The market is still a cute
 paper umbrellas stand over the market, the market floor is a jigsaw puzzle. Cars are tin, and people are peg dolls, all with a turning key.
 Second, the camera. From far away all of this was too small to see. Now it is close, with a wide lens (56 degrees) and a slope of 38 degrees, like a phone held near the floor, and the bedroom shows behind the city.
 Weak spots: the rooms still have normal furniture, and on a phone the top of the picture is too soft.
+
+**4.** All 20 rooms are now made of things from around the house: beds are matchboxes, tables stand on thread reels or dice, chairs are buttons, floors are lolly sticks, pictures are postage stamps.
+The toys are awake: the bear waves and looks at you, a tin robot marches, a rabbit pops out of the chest, dominoes fall and stand up again, the name blocks hop, a crayon draws by itself,
+marbles roll down the Confluent tower, boats rock, and a big golden key turns on the roof of Peter's house. Phones now see more of the city sharp.
+Weak spot: next to the references, plastic up close looks too dull. Real toys show small sharp reflections of the window. That is why C1 stays at 8.

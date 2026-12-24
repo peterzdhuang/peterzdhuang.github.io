@@ -166,6 +166,34 @@ export function cap(p, r, h, tone, o) {
 export const points = (r, k = 0.45) => Array.from({ length: 10 }, (_, i) => [-Math.sin((i * PI) / 5) * r * (i % 2 ? k : 1), Math.cos((i * PI) / 5) * r * (i % 2 ? k : 1)])
 export const star = (r, k) => [[[0, 0, 0], ...[...points(r, k), [0, r]].map(([x, y]) => [x, y, 0])]]
 
+// A flat heart, for folds() too.
+export const heart = (r) => [[[0, 0, 0], ...Array.from({ length: 19 }, (_, i) => {
+  const t = (i * PI) / 9
+  return [Math.sin(t) ** 3 * r, ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * r) / 16, 0]
+})]]
+
+// A playing card that stands on its short side and faces +z: hearts or diamonds.
+export function playingCard(p, [w, h], kind, tone = '#d8372c') {
+  const flat = { rot: [PI / 2, 0, 0], of: 'card', rough: 0.6, b: 0.005 }
+  p.slab([w, 0.03, h, w * 0.09], [0, h / 2, 0], '#fffaf0', flat)
+  const pip = (x, y, r, z) => (kind ? p.prism([[0, -r * 1.2], [r * 0.85, 0], [0, r * 1.2], [-r * 0.85, 0]], 0.006, [x, y, z], tone, { b: 0 }) : p.folds(heart(r), [x, y, z], tone, { thick: 0.006 }))
+  for (const z of [0.034, -0.004]) pip(0, h * 0.5, w * 0.24, z), pip(-w * 0.36, h * 0.86, w * 0.08, z), pip(w * 0.36, h * 0.14, w * 0.08, z)
+}
+
+// A matchbox that lies flat and is a little open towards +x, with matches in it. The label has a star on it.
+export function matchbox(p, [w, h, d], tone, { open = 0.14, ...o } = {}) {
+  const thin = { of: 'card', rough: 0.8, b: 0.008 }
+  p.box([w, h, d], [0, 0, 0], tone, { ...thin, ...o })
+  for (const s of [-1, 1]) p.box([w - 0.05, h * 0.6, 0.012], [0, h * 0.2, s * (d / 2 + 0.002)], '#6b4640', { ...thin, b: 0 })
+  p.slab([w * 0.84, 0.008, d * 0.76, 0.05], [0, h, 0], '#fbf4e4', { ...thin, b: 0 })
+  p.cyl([d * 0.3, d * 0.3, 0.008], [0, h + 0.006, 0], '#e2503f', { seg: 24, b: 0, ...thin })
+  p.folds(star(d * 0.24), [0, h + 0.02, 0], '#ffd166', { rot: [-PI / 2, 0, 0], thick: 0.006 })
+  // The tray.
+  p.box([open, h - 0.05, 0.02], [w / 2 + open / 2, 0.025, d / 2 - 0.04], '#f3dfb4', { ...thin, b: 0 }).box([open, h - 0.05, 0.02], [w / 2 + open / 2, 0.025, 0.04 - d / 2], '#f3dfb4', { ...thin, b: 0 })
+  p.box([0.02, h - 0.05, d - 0.06], [w / 2 + open, 0.025, 0], '#f3dfb4', { ...thin, b: 0 }).box([open, 0.02, d - 0.06], [w / 2 + open / 2, 0.025, 0], '#d9bf8c', { ...thin, b: 0 })
+  for (let i = 0; i < 5; i++) p.ball([0.05, 0.036, 0.036], [w / 2 + open * 0.55, h * 0.62, (i - 2) * d * 0.16], '#d8372c', { seg: 8, rough: 0.8 })
+}
+
 // A plastic building brick, two knobs deep and `long` knobs wide.
 export function toyBrick(p, [x, y, z], tone, { long = 4, turn = 0 } = {}) {
   p.at([x, y, z], turn, () => {
@@ -192,14 +220,24 @@ export function glasses(p, tone = '#8a3f2c') {
 
 // A boat folded from one sheet of paper. It points to +z.
 export function paperBoat(p, tone = paper, trim = '#e2604c') {
-  const [bow, stern, k1, k2, top] = [[0, 0.62, 1.15], [0, 0.62, -1.15], [0, 0, 0.5], [0, 0, -0.5], [0, 1.2, 0]]
+  const [bow, stern, k1, k2, top] = [[0, 0.74, 1.2], [0, 0.74, -1.2], [0, 0, 0.5], [0, 0, -0.5], [0, 1.5, 0]]
   for (const s of [-1, 1]) {
-    const mid = [s * 0.48, 0.46, 0]
+    const mid = [s * 0.46, 0.44, 0]
     p.folds([[k1, bow, mid], [k2, k1, mid], [stern, k2, mid]], [0, 0, 0], tone, { thick: 0.03, rough: 0.85 })
-    p.folds([[top, [s * 0.16, 0.2, 0.62], [s * 0.16, 0.2, -0.62]]], [0, 0, 0], tone, { thick: 0.03, rough: 0.85 })
+    p.folds([[top, [s * 0.16, 0.2, 0.74], [s * 0.16, 0.2, -0.74]]], [0, 0, 0], tone, { thick: 0.03, rough: 0.85 })
     // A painted line along the rim.
     p.rod([bow, mid, stern], 0.03, trim, { sides: 4, rough: 0.85 })
   }
+}
+
+// A raft: three corks held together by rubber bands, with a toothpick and a paper sail full of wind. It points to +z.
+export function raft(p, tone, band = '#e2504c') {
+  for (const [i, s] of [-1, 0, 1].entries()) p.cyl([0.27, 0.27, 1.25], [s * 0.52, 0.22, -0.62], ['#c99a66', '#d6aa76', '#bf8f5c'][i], { seg: 16, b: 0.05, rough: 0.9, of: 'card', rot: [PI / 2, 0, 0] })
+  for (const z of [-0.38, 0.38]) p.box([1.66, 0.05, 0.08], [0, 0.47, z], band, { b: 0.02, rough: 0.5 })
+  p.cyl([0.04, 0.04, 1.75], [0, 0.4, 0], bare, { seg: 8, b: 0.01, of: 'wood' })
+  const cloth = [[-0.62, 0], [-0.22, 0.2], [0.22, 0.2], [0.62, 0]]
+  p.folds(cloth.slice(1).map(([x, z], i) => [[cloth[i][0], 0.72, cloth[i][1]], [x, 0.72, z], [x, 1.9, z], [cloth[i][0], 1.9, cloth[i][1]]]), [0, 0, 0], tone, { thick: 0.03, rough: 0.85 })
+  p.folds(heart(0.26), [0, 1.28, 0.225], band, { thick: 0.01, rough: 0.8 })
 }
 
 export function duck(p) {

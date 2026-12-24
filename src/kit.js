@@ -3,7 +3,7 @@
 import { Vector3 } from 'three'
 import { bouquet, row, toy } from './furniture.js'
 import { lamp, screens } from './lamps.js'
-import { button, letterBlock, pencil, reel, stick, straw, umbrella } from './things.js'
+import { button, letterBlock, pencil, reel, sew, stick, straw, thread, umbrella } from './things.js'
 import { block, disc } from './world.js'
 
 const PI = Math.PI
@@ -66,19 +66,15 @@ export function lattice(p, x, y, z, w, h, { frame = red, bar = darkWood, paper =
   for (const at of [-0.08, h]) p.box([w + 0.16, 0.09, 0.13], [x, y + at, z], frame, { b: 0.035 })
 }
 
-export function table(p, x, y, z, w, d, { tall = 0.5, tone = darkWood, firm = true } = {}) {
-  p.box([w, 0.085, d], [x, y + tall - 0.085, z], tone, { b: 0.04, rough: 0.4 })
-  p.box([w - 0.12, 0.08, d - 0.12], [x, y + tall - 0.15, z], tone, { b: 0.02 })
-  for (const s of [-1, 1]) for (const t of [-1, 1]) p.box([0.09, tall - 0.08, 0.09], [x + s * (w / 2 - 0.09), y, z + t * (d / 2 - 0.09)], tone, { b: 0.03 })
-  if (firm) solid(p, x, z, w, d)
-}
-
-// A soft rug with a border, and round ones too.
+// A felt rug with a border and stitches along its edge, and round ones too.
 export function rug(p, x, y, z, w, d, tones) {
   tones.forEach((tone, i) => p.slab([w - i * 0.24, 0.02, d - i * 0.24, Math.max(0.06, 0.2 - i * 0.05)], [x, y + i * 0.007, z], tone, { b: 0.008, rough: 1 }))
+  sew(p, [x - w / 2, x + w / 2, z - d / 2, z + d / 2], y + 0.016, { step: 0.2, gap: 0.06, round: 0.18 })
 }
 export function roundRug(p, x, y, z, r, tones) {
   tones.forEach((tone, i) => p.cyl([r - i * 0.16, r - i * 0.16, 0.02], [x, y + i * 0.007, z], tone, { seg: 30, b: 0.008, rough: 1 }))
+  const n = Math.round(r * 30)
+  for (let i = 0; i < n; i++) p.box([0.11, 0.012, 0.03], [x + Math.sin((i / n) * PI * 2) * (r - 0.07), y + 0.017, z + Math.cos((i / n) * PI * 2) * (r - 0.07)], thread, { b: 0, rough: 1, turn: (i / n) * PI * 2 })
 }
 
 export function teaSet(p, x, y, z) {

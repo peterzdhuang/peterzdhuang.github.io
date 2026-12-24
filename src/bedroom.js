@@ -1,13 +1,13 @@
 // The bedroom around the rug, at its real size: a wooden floor, two walls with a window, the bed, a toy chest, the nightlight,
-// and the toys that were left on the floor. A wooden train drives around the rug.
-import { Mesh } from 'three'
-import { make } from './copies.js'
+// and the toys that were left on the floor. Many of them are awake (see `awake` at the end).
+import { Group, MathUtils, Matrix4, Mesh } from 'three'
+import { make, many } from './copies.js'
 import { floor } from './ground.js'
 import { glow } from './kit.js'
 import { lamp } from './lamps.js'
 import { mood, paint } from './look.js'
 import { random, sheet } from './shapes.js'
-import { crayon, die, domino, letterBlock, lying, marble, pencil, star } from './things.js'
+import { crayon, die, domino, letterBlock, lying, marble, pencil, star, windKey } from './things.js'
 
 const PI = Math.PI
 const west = mood.wall, north = -58
@@ -97,19 +97,26 @@ function bed(p) {
     }
 }
 
-// A bear that sits on the edge of the bed and looks at the city.
+// A bear that sits on the edge of the bed. Its head turns around the neck, because it watches you, and one arm waves.
+const fur = '#b97a45', pale = '#e6bd86', neck = 5.3, shoulder = [2.1, 4.7, 0.6]
 function bear(p) {
-  const fur = '#b97a45', pale = '#e6bd86', fluffy = { long: 0.05 }
   p.ball([2.7, 3, 2.4], [0, 2.8, 0], fur, { seg: 26, rough: 1 })
   p.ball([1.8, 2.1, 1], [0, 2.7, 1.65], pale, { seg: 20, rough: 1 })
-  p.pompom(2.45, [0, 7.3, 0.2], fur, { n: 900, ...fluffy })
+  for (const s of [-1, 1]) {
+    // Legs hang over the edge.
+    p.ball([1.25, 1.25, 2.5], [s * 1.6, 1, 2.6], fur, { seg: 18, rough: 1, turn: s * 0.2 })
+    p.ball([1.15, 1.3, 0.5], [s * 2.15, 1.1, 5], pale, { seg: 16, rough: 1, turn: s * 0.2 })
+  }
+  p.ball([0.95, 2, 0.95], [-2.6, 3.3, 1], fur, { seg: 16, rough: 1, rot: [-0.7, 0, -0.35] })
+  for (const a of [0, PI]) p.prism([[0, -0.35], [1.5, -0.95], [1.5, 0.95], [0, 0.35]], 0.5, [0, 5, 2.5], red, { b: 0.12, rough: 1, rot: [0, 0, a] })
+  p.ball([0.45, 0.45, 0.4], [0, 5, 2.6], red, { seg: 12, rough: 1 })
+}
+const bearArm = (p) => (p.ball([0.95, 2.1, 0.95], [0, 1.5, 0], fur, { seg: 16, rough: 1 }), p.ball([0.6, 0.6, 0.3], [0, 2.7, 0.75], pale, { seg: 12, rough: 1 }))
+const bearHead = (p) => p.at([0, -neck, 0], 0, () => {
+  p.pompom(2.45, [0, 7.3, 0.2], fur, { n: 900, long: 0.05 })
   for (const s of [-1, 1]) {
     p.ball([0.95, 0.95, 0.5], [s * 1.85, 9.2, 0], fur, { seg: 16, rough: 1 })
     p.ball([0.6, 0.6, 0.3], [s * 1.85, 9.2, 0.35], pale, { seg: 14, rough: 1 })
-    // Legs hang over the edge, and arms rest on them.
-    p.ball([1.25, 1.25, 2.5], [s * 1.6, 1, 2.6], fur, { seg: 18, rough: 1, turn: s * 0.2 })
-    p.ball([1.15, 1.3, 0.5], [s * 2.15, 1.1, 5], pale, { seg: 16, rough: 1, turn: s * 0.2 })
-    p.ball([0.95, 2, 0.95], [s * 2.6, 3.3, 1], fur, { seg: 16, rough: 1, rot: [-0.7, 0, s * 0.35] })
     p.ball([0.3, 0.36, 0.16], [s * 0.85, 7.8, 2.5], '#1d1620', { seg: 12, rough: 0.12 })
     p.ball(0.09, [s * 0.85 + 0.1, 7.95, 2.66], '#ffffff', { seg: 6 })
   }
@@ -117,9 +124,7 @@ function bear(p) {
   p.ball([0.42, 0.3, 0.24], [0, 7.15, 3], '#3a2430', { seg: 12, rough: 0.2 })
   p.rod([[0, 6.9, 3.1], [0, 6.55, 3.08], [-0.4, 6.35, 2.95]], 0.06, '#3a2430', { sides: 5 })
   p.rod([[0, 6.55, 3.08], [0.4, 6.35, 2.95]], 0.06, '#3a2430', { sides: 5 })
-  for (const a of [0, PI]) p.prism([[0, -0.35], [1.5, -0.95], [1.5, 0.95], [0, 0.35]], 0.5, [0, 5, 2.5], red, { b: 0.12, rough: 1, rot: [0, 0, a] })
-  p.ball([0.45, 0.45, 0.4], [0, 5, 2.6], red, { seg: 12, rough: 1 })
-}
+})
 
 function chest(p) {
   const [w, d, h] = [20, 6.6, 10], tones = [blue, '#4f8ad8', blue, '#4f8ad8', blue]
@@ -132,28 +137,33 @@ function chest(p) {
     p.folds(star(2.4), [0, h * 0.5, d / 2 + 0.06], yellow, { thick: 0.16 })
   })
   p.box([w - 1.6, 0.3, d - 1.2], [0, h + 0.6, 0], '#2a2438', { b: 0 })
-  // Toys that look out: a ball, a rabbit, a drum and a sword.
-  for (let i = 0; i < 6; i++) p.at([-5.6, h + 1.6, 0.2], [0.3, (i * PI) / 3, 0.2], () => p.add(slice(3, PI / 6), [0, 0, 0], [red, cream, blue, yellow, green, cream][i], { rough: 0.3 }))
-  p.ball([1.9, 1.8, 1.7], [1.6, h + 1.9, 0.4], '#f3dfe6', { seg: 20, rough: 1 })
-  for (const s of [-1, 1]) {
-    p.ball([0.55, 2.3, 0.35], [1.6 + s * 0.8, h + 5, 0], '#f3dfe6', { seg: 14, rough: 1, rot: [0, 0, -s * (s > 0 ? 0.55 : 0.15)] })
-    p.ball([0.22, 0.28, 0.12], [1.6 + s * 0.65, h + 2.3, 2], '#1d1620', { seg: 10, rough: 0.15 })
-  }
-  p.ball([0.26, 0.2, 0.16], [1.6, h + 1.8, 2.1], pink, { seg: 10 })
+  // Toys that look out: a ball, a drum and a sword. A rabbit pops up between them.
+  p.at([-5.6, h + 1.6, 0.2], [0.3, 0, 0.2], () => beachBall(p, 3, [red, cream, blue, yellow, green, cream]))
   p.at([6, h - 0.4, 0], [0.2, 0, -0.5], () => {
     p.cyl([1.9, 1.9, 2.6], [0, 0.6, 0], red, { seg: 26, b: 0.05, of: 'tin', rough: 0.3 })
     for (const y of [0.5, 3]) p.cyl([2.05, 2.05, 0.4], [0, y, 0], yellow, { seg: 26, b: 0.08, of: 'tin', rough: 0.3 })
   })
   p.at([8.6, h - 1, -0.8], [0, 0, 0.16], () => (p.box([0.9, 9.4, 0.36], [0, 0, 0], wood, { b: 0.16, of: 'wood' }), p.box([3, 0.7, 0.6], [0, 3, 0], red, { b: 0.2, of: 'painted' })))
 }
-// One of six coloured parts of a ball.
-function slice(r, half) {
+const rabbit = (p) => {
+  const h = 10
+  p.ball([1.9, 1.8, 1.7], [1.6, h + 1.9, 0.4], '#f3dfe6', { seg: 20, rough: 1 })
+  p.ball([1.6, 1.8, 1.4], [1.6, h - 0.6, 0.2], '#f3dfe6', { seg: 18, rough: 1 })
+  for (const s of [-1, 1]) {
+    p.ball([0.55, 2.3, 0.35], [1.6 + s * 0.8, h + 5, 0], '#f3dfe6', { seg: 14, rough: 1, rot: [0, 0, -s * (s > 0 ? 0.55 : 0.15)] })
+    p.ball([0.22, 0.28, 0.12], [1.6 + s * 0.65, h + 2.3, 2], '#1d1620', { seg: 10, rough: 0.15 })
+  }
+  p.ball([0.26, 0.2, 0.16], [1.6, h + 1.8, 2.1], pink, { seg: 10 })
+}
+// Six coloured slices, and a white cap at both ends.
+function beachBall(p, r, tones) {
   const n = 7, m = 12
-  const rows = Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n }, (_, i) => {
-    const [a, b] = [(j / m) * PI, (i / (n - 1) - 0.5) * 2 * half]
+  const slice = Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n }, (_, i) => {
+    const [a, b] = [(j / m) * PI, ((i / (n - 1) - 0.5) * PI) / 3]
     return [Math.sin(a) * Math.sin(b) * r, Math.cos(a) * r, Math.sin(a) * Math.cos(b) * r]
   }))
-  return sheet(rows, [0, 0, 1])
+  tones.forEach((tone, i) => p.add(sheet(slice, [0, 0, 1]), [0, 0, 0], tone, { rough: 0.25, turn: (i * PI) / 3 }))
+  for (const s of [-1, 1]) p.ball([r * 0.2, r * 0.05, r * 0.2], [0, s * r * 0.975, 0], cream, { seg: 18, rough: 0.25 })
 }
 
 // A mushroom that shines all night.
@@ -191,15 +201,8 @@ function robot(p) {
   })
 }
 
-// Dominoes in a curve. The last ones have already fallen.
-function dominoes(p) {
-  for (let i = 0; i < 15; i++) {
-    const a = 0.25 + i * 0.13, [x, z] = [Math.cos(a) * 15, Math.sin(a) * 15], down = Math.max(0, i - 11)
-    p.at([x, 0, z], -a, () => p.at([0, 0, 0], [down ? Math.min(1.25, 0.45 + down * 0.3) : 0, 0, 0], () => domino(p, [(i % 6) + 1, ((i * 2) % 6) + 1], { size: 1.25 })))
-  }
-}
-
-// What somebody drew before bedtime: a house, a tree and the sun, with crayons on a sheet of paper.
+// What somebody drew before bedtime: a house, a tree and the sun, with crayons on a sheet of paper. It lies at x, z, turned a little.
+const paper = [46.5, 1.5, 0.95]
 function drawing(p) {
   const bend = (x, z) => 0.05 + Math.max(0, (x + z) * 0.16 - 1.05) ** 2 * 0.6
   p.add(sheet(Array.from({ length: 13 }, (_, j) => Array.from({ length: 15 }, (_, i) => [(i / 14 - 0.5) * 11, bend((i / 14 - 0.5) * 11, (j / 12 - 0.5) * 8), (j / 12 - 0.5) * 8]))), [0, 0, 0], '#fdf9ee', { rough: 0.9 })
@@ -214,23 +217,16 @@ function drawing(p) {
   line(Array.from({ length: 40 }, (_, i) => [-4.9 + i * 0.25, 2.95 + (i % 2) * 0.45]), green)
 }
 
+// Toys that lie or stand still.
 function toys(p) {
   const r = random(31)
-  // Letter blocks at the front. They face you.
-  for (const [i, letter] of [...'PETER'].entries()) {
-    const along = -47.5 + i * 5.3, near = 31.5 + [0, 0.5, -0.3, 0.6, 0.1][i]
-    on(p, (near + along) * Math.SQRT1_2, (near - along) * Math.SQRT1_2, PI / 4 + [0.1, -0.08, 0.05, -0.12, 0.09][i], () => letterBlock(p, 4.4, letter, [red, blue, green, yellow, '#8a5fc0'][i]))
-  }
-  on(p, 46.5, 1.5, 0.95, () => drawing(p))
-  for (const [x, z, a, tone] of [[41, 7.6, 0.9, red], [44.6, 10.4, 0.2, green], [51.8, -4.6, 2, yellow], [40.4, -4.4, 1.2, blue], [50.6, 7.4, 0.6, '#8a5fc0']]) on(p, x, z, a, () => p.at([0, 0.3, 0], lying, () => crayon(p, tone, { long: 3.6, r: 0.3 })))
-  on(p, -22, 26, 0.35, () => dominoes(p))
+  on(p, ...paper, () => drawing(p))
+  for (const [x, z, a, tone] of [[44.6, 10.4, 0.2, green], [51.8, -4.6, 2, yellow], [40.4, -4.4, 1.2, blue], [50.6, 7.4, 0.6, '#8a5fc0']]) on(p, x, z, a, () => p.at([0, 0.3, 0], lying, () => crayon(p, tone, { long: 3.6, r: 0.3 })))
   // Building blocks under the window.
   p.of('painted', () => {
     on(p, -40, 9, 0.2, () => (p.box([5, 5, 5], [0, 0, 0], red, { b: 0.3 }), p.box([5, 5, 5], [0.3, 5, -0.2], yellow, { b: 0.3, turn: 0.35 }), p.prism([[-3, 0], [3, 0], [0, 3.4]], 5, [0.2, 10, -0.2], blue, { b: 0.25, turn: 0.2 })))
     on(p, -39.6, 16.6, -0.15, () => (p.cyl([2, 2, 5], [0, 0, -1.6], green, { seg: 28, b: 0.25 }), p.cyl([2, 2, 5], [0, 0, 4], green, { seg: 28, b: 0.25 }), p.box([4, 2.2, 10], [0, 5, 1.2], red, { b: 0.3 })))
   })
-  on(p, -40.5, 29, 1.25, () => robot(p))
-  on(p, 55, -21, 0, () => { for (let i = 0; i < 6; i++) p.at([0, 5.2, 0], [0.5, (i * PI) / 3, 0.3], () => p.add(slice(5.2, PI / 6), [0, 0, 0], [red, cream, yellow, cream, blue, cream][i], { rough: 0.25 })) })
   on(p, 42, -14, 0.7, () => die(p, 2.6, cream))
   for (let i = 0; i < 12; i++) {
     const [x, z] = [38.6 + r() * 5, 14 + (r() - 0.5) * 12]
@@ -351,18 +347,84 @@ export function bedroom(scene) {
   })
   const [x, , z] = mood.night[0].at
   lamp(x, floor + 6.6, z, { tone: '#ff9a50', power: 0, size: 1.7 })
+  return awake(scene, add)
+}
 
+// The toys that came alive. `run` moves them, and says where you are, for the bear.
+function awake(scene, add) {
+  // A place for something that moves, and the thing itself.
+  const place = (x, y, z, turn = 0) => {
+    const spot = new Group()
+    spot.position.set(x, floor + y, z)
+    spot.rotation.y = turn
+    scene.add(spot)
+    return spot
+  }
+  const toy = (fn, spot) => (spot.add(add(fn)), spot.children.at(-1))
   const train = [engine, wagon(0), wagon(1), wagon(2), wagon(3)].map((fn) => add(fn))
-  let gone = 30
+
+  const sofa = place(3, 11.9, -34.6, 0.35), head = toy(bearHead, sofa), arm = toy(bearArm, sofa)
+  head.position.y = neck
+  arm.position.set(...shoulder)
+  const bunny = toy(rabbit, place(west + 4.4, 0, -14, PI / 2))
+  const tin = place(0, 0, 0), key = toy((p) => p.at([0, 0, 0], [-PI / 2, 0, 0], () => windKey(p, 4.6)), tin)
+  toy(robot, tin)
+  key.position.set(0, 5.2, -1.2)
+  const ball = toy((p) => p.at([0, 0, 0], [0.5, 0, 0.3], () => beachBall(p, 5.2, [red, cream, yellow, cream, blue, cream])), place(0, 5.2, -21))
+  // A red crayon goes over the roof of the house again and again. Its tip is at the middle.
+  const pen = toy((p) => p.at([0, 4.25, 0], [PI, 0, 0], () => crayon(p, red, { long: 3.6, r: 0.3 })), place(paper[0], 0.1, paper[1], paper[2]))
+  // Letter blocks at the front. They face you.
+  const name = [...'PETER'].map((letter, i) => {
+    const along = -47.5 + i * 5.3, near = 31.5 + [0, 0.5, -0.3, 0.6, 0.1][i]
+    return toy((p) => letterBlock(p, 4.4, letter, [red, blue, green, yellow, '#8a5fc0'][i]), place((near + along) * Math.SQRT1_2, 0, (near - along) * Math.SQRT1_2, PI / 4 + [0.1, -0.08, 0.05, -0.12, 0.09][i]))
+  })
+  // Dominoes in a curve. They fall one after the other, and get up again.
+  const thick = 0.21, curve = Array.from({ length: 15 }, (_, i) => 0.25 + i * 0.13)
+  const row = many(scene, make((p) => domino(p, [5, 3], { size: 1.25 })), curve.map((a) => ({ x: Math.cos(a) * 15, z: Math.sin(a) * 15, turn: -a })))
+  row.position.set(-22, floor, 26)
+  row.rotation.y = 0.35
+  row.frustumCulled = false
+
+  const m = new Matrix4(), tip = new Matrix4()
+  const soft = (t) => MathUtils.smoothstep(t, 0, 1)
+  let t = 0
   return {
-    // Both axles of each wagon stay on the track.
-    run(dt) {
-      gone += dt * 3.4
+    run(dt, you) {
+      t += dt
+      // Both axles of each wagon stay on the track.
       train.forEach((mesh, i) => {
-        const s = gone - (i ? 0.22 + i * 2.84 : 0), [a, b] = [rail(s + 0.8), rail(s - 0.8)]
+        const s = 30 + t * 3.4 - (i ? 0.22 + i * 2.84 : 0), [a, b] = [rail(s + 0.8), rail(s - 0.8)]
         mesh.position.set((a[0] + b[0]) / 2, floor + 0.2, (a[1] + b[1]) / 2)
         mesh.rotation.y = Math.atan2(a[0] - b[0], a[1] - b[1])
       })
+      const look = MathUtils.clamp(Math.atan2(you.x - 3, you.z + 34.6) - 0.35, -0.8, 0.8)
+      head.rotation.set(0.22 + Math.sin(t * 1.3) * 0.05, look, Math.sin(t * 0.8) * 0.1)
+      arm.rotation.set(0.25, 0, -0.75 + Math.sin(t * 5) * 0.3 * soft(Math.sin(t * 0.7) * 2))
+      // The rabbit hides for a while, and pops up again.
+      bunny.position.y = -4.6 * soft(Math.sin(t * 0.9 - 1.9) * 4 - 1.5) + Math.abs(Math.sin(t * 3)) * 0.2
+      // The robot marches up and down below the window.
+      const a = t * 0.24 + 0.4, step = t * 4.4
+      tin.position.set(-39.8 + Math.cos(a) * 0.9, floor + Math.abs(Math.sin(step)) * 0.22, 28.2 + Math.sin(a) * 5)
+      tin.rotation.set(0, Math.atan2(-Math.sin(a) * 0.9, Math.cos(a) * 5), Math.sin(step) * 0.075)
+      key.rotation.z = t * 2.2
+      ball.parent.position.x = 55.5 + Math.sin(t * 0.5) * 2.4
+      ball.rotation.z = (-Math.sin(t * 0.5) * 2.4) / 5.2
+      // Up one side of the roof, down the other, and back.
+      const way = Math.abs(((t * 0.55) % 2) - 1) * 2 - 1
+      pen.position.set(-0.9 + way * 2.2, 0, -2.2 + Math.abs(way) * 2)
+      pen.rotation.set(-0.35, 0, -0.45 + Math.sin(t * 9) * 0.06)
+      // The name hops, letter by letter.
+      name.forEach((mesh, i) => {
+        const hop = MathUtils.clamp(((t + 2.6 - i * 0.2) % 4.4) / 0.55, 0, 1)
+        mesh.position.y = Math.sin(hop * PI) * 1.7
+        mesh.rotation.z = Math.sin(hop * PI * 2) * 0.09
+      })
+      curve.forEach((a, i) => {
+        const now = (t + 3) % 11, down = soft((now - 1 - i * 0.13) / 0.42) - soft((now - 6.4 - (14 - i) * 0.13) / 0.5)
+        m.makeRotationY(-a).setPosition(Math.cos(a) * 15, 0, Math.sin(a) * 15).multiply(tip.makeTranslation(0, 0, thick)).multiply(tip.makeRotationX(down * (i === 14 ? 1.57 : 1.2))).multiply(tip.makeTranslation(0, 0, -thick))
+        row.setMatrixAt(i, m)
+      })
+      row.instanceMatrix.needsUpdate = true
     },
   }
 }

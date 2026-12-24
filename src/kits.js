@@ -2,7 +2,7 @@
 // k says where things go: k.u(t) is t steps away from the far side wall, k.v(t) is t steps away from the back wall.
 import { band, bare, brick, cuts, doorway, faces, FLOOR, gable, hole, knobs, painted, roofs, showcase, storeys, TALL, timber, tin, win } from './facade.js'
 import { bouquet, set, toy } from './furniture.js'
-import { awning, cream, fresh, glow, gold, ink, lampAt, leaf, plant, red, rug, roundRug, solid, steel, table, wood } from './kit.js'
+import { awning, cream, fresh, glow, gold, ink, lampAt, leaf, plant, red, rug, roundRug, solid, steel, wood } from './kit.js'
 import { house } from './rooms.js'
 import { random } from './shapes.js'
 import { letterBlock, sew, star } from './things.js'
@@ -11,11 +11,20 @@ const PI = Math.PI
 
 // ---- Things on the walls.
 
-// A framed picture: a few flat shapes on a pale sheet. The wall is at z = 0.
-export function picture(p, x, y, w, h, kind = 0, frame = wood) {
-  p.box([w + 0.12, h + 0.12, 0.05], [x, y - 0.06, 0.02], frame, { b: 0.022 })
-  p.box([w, h, 0.02], [x, y, 0.045], ['#fff1d8', '#dcecf0', '#ffe0cf', '#33436e'][kind % 4], { b: 0 })
-  p.at([x, y, 0.06], 0, () => {
+// A postage stamp on the wall: a few flat shapes on a sheet with teeth all around. The wall is at z = 0.
+export function picture(p, x, y, w, h, kind = 0) {
+  const sheet = { b: 0, of: 'card', rough: 0.85 }
+  p.box([w + 0.14, h + 0.14, 0.025], [x, y - 0.07, 0.005], '#fffaf0', sheet)
+  for (const [long, across, upright] of [[w + 0.14, h + 0.17, 0], [h + 0.14, w + 0.17, 1]]) {
+    const n = Math.round(long / 0.075)
+    for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
+      const at = ((i + 0.5) / n - 0.5) * long, out = (s * across) / 2
+      p.box([0.045, 0.045, 0.025], [x + (upright ? out : at), y + h / 2 + (upright ? at : out) - 0.022, 0.005], '#fffaf0', sheet)
+    }
+  }
+  p.box([w, h, 0.02], [x, y, 0.015], ['#fff1d8', '#dcecf0', '#ffe0cf', '#33436e'][kind % 4], { b: 0 })
+  p.text(['8', '20', '6', '12'][kind % 4], h * 0.17, [x + w * 0.36, y + h * 0.78, 0.036], kind % 4 === 3 ? '#ffe9a8' : '#a8402f', { fat: 0.13 })
+  p.at([x, y, 0.035], 0, () => {
     if (kind % 4 === 0) p.cyl([h * 0.2, h * 0.2, 0.01], [w * 0.15, h * 0.62, 0], '#e8704a', { seg: 18, rot: [PI / 2, 0, 0], b: 0 }), p.prism([[-w * 0.45, 0], [w * 0.45, 0], [w * 0.1, h * 0.5], [-w * 0.2, h * 0.3]], 0.012, [0, 0.02, 0], '#5f9a72', { b: 0 })
     if (kind % 4 === 1) for (const [i, c] of ['#3f78a8', '#6aa8c8', '#a8d0dc'].entries()) p.box([w * 0.8, h * 0.16, 0.012], [0, h * (0.14 + i * 0.22), 0], c, { b: 0.006 })
     if (kind % 4 === 2) for (const [i, c] of ['#c8503f', '#eab243', '#5f86a8'].entries()) p.cyl([w * 0.16, w * 0.16, 0.012], [(i - 1) * w * 0.24, h * (i === 1 ? 0.62 : 0.36), 0], c, { seg: 16, rot: [PI / 2, 0, 0], b: 0 })

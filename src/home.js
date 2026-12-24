@@ -1,9 +1,10 @@
 // Peter's house: a small Chinese courtyard home in the middle of a modern city.
 // A gate, a yard, and a hall whose roof melts away when you step in. x is measured from the middle of the home, z is the city's own.
 import { row, set } from './furniture.js'
-import { cream, darkWood, floorLamp, glow, gold, lampAt, lantern, lattice, plant, post, red, rug, solid, table, teaSet, wall, wood } from './kit.js'
+import { cream, darkWood, floorLamp, glow, gold, lampAt, lantern, lattice, plant, post, red, rug, solid, teaSet, wall, wood } from './kit.js'
 import { rooms } from './rooms.js'
 import { sheet } from './shapes.js'
+import { button, cap, die, domino, playingCard, reel, stick } from './things.js'
 import { block, decks } from './world.js'
 
 const PI = Math.PI
@@ -91,15 +92,15 @@ const bamboo = (p) => (h) => {
 }
 const vase = (p, x, y, z, tone, s = 1) => p.lathe([[0, 0], [0.08, 0], [0.13, 0.08], [0.13, 0.17], [0.06, 0.28], [0.08, 0.34], [0.06, 0.34]].map(([r, h]) => [r * s, h * s]), [x, y, z], tone, { seg: 16, rough: 0.35 })
 
-// A tree in a round bed, full of blossom.
+// A tree in a bottle cap, full of pom-poms for blossom.
 function blossom(p, x, y, z) {
   const bark = '#7a4a3a'
-  p.lathe([[0.62, 0], [0.7, 0.08], [0.7, 0.26], [0.62, 0.32], [0.54, 0.3], [0.5, 0.22], [0, 0.24]], [x, y, z], stone, { seg: 26, rough: 0.8 })
-  p.lathe([[0.5, 0], [0, 0.07]], [x, y + 0.22, z], '#7fae58', { seg: 18, rough: 1 })
+  p.at([x, y, z], 0, () => cap(p, 0.66, 0.28, pillar))
+  p.lathe([[0.58, 0], [0, 0.07]], [x, y + 0.22, z], '#7fae58', { seg: 18, rough: 1 })
   p.rod([[x, y + 0.2, z], [x + 0.08, y + 0.7, z], [x - 0.12, y + 1.15, z + 0.05], [x + 0.1, y + 1.6, z]], 0.1, bark, { sides: 9 })
   p.rod([[x - 0.02, y + 0.95, z], [x + 0.42, y + 1.35, z + 0.2]], 0.06, bark, { sides: 7 })
   p.rod([[x - 0.08, y + 1.1, z], [x - 0.5, y + 1.45, z - 0.15]], 0.06, bark, { sides: 7 })
-  for (const [a, b, c, s] of [[0.1, 1.9, 0, 0.5], [0.56, 1.58, 0.22, 0.36], [-0.56, 1.64, -0.16, 0.39], [-0.18, 1.62, 0.4, 0.32], [0.25, 1.72, -0.38, 0.35]]) p.ball([s, s * 0.92, s], [x + a, y + b, z + c], '#ee92aa', { seg: 18, tip: '#ffdfe6', low: 0.86, rough: 1 })
+  for (const [a, b, c, s] of [[0.1, 1.9, 0, 0.5], [0.56, 1.58, 0.22, 0.36], [-0.56, 1.64, -0.16, 0.39], [-0.18, 1.62, 0.4, 0.32], [0.25, 1.72, -0.38, 0.35]]) p.pompom(s, [x + a, y + b, z + c], '#ee86a4', { n: 230, long: 0.13, tip: '#ffd6e0', low: 0.86 })
   // Fallen petals.
   for (let i = 0; i < 9; i++) p.ball([0.045, 0.012, 0.03], [x + Math.cos(i * 2.4) * (0.75 + (i % 4) * 0.12), y + 0.03, z + Math.sin(i * 2.4) * (0.75 + (i % 3) * 0.14)], '#f7b8c6', { seg: 6 })
   post(p, x, z, 0.66)
@@ -163,13 +164,13 @@ function keep(p, k) {
   p.text('PETER', 0.21, [0, Y + 1.725, 0.68], '#ffd15a', { fat: 0.15, ...glow(0.5) })
   p.at([0, 0, 0.45], 0, () => sweptRoof(p, 2.05, 1.05, 0.72, { y: Y + 2.32, flare: 0.28, gap: 0.3, thick: 0.064 }))
 
-  // The yard: blossom, a stone table, pots and two lanterns on posts.
+  // The yard: blossom, a button for a table, pots and two lanterns on posts.
   blossom(p, -2.85, Y, -0.95)
-  p.lathe([[0.3, 0], [0.2, 0.08], [0.18, 0.34], [0.3, 0.42]], [2.6, Y, -1.05], '#c9bba4', { seg: 20, rough: 0.8 })
-  p.cyl([0.58, 0.58, 0.1], [2.6, Y + 0.4, -1.05], '#ddd0ba', { seg: 28, b: 0.048, rough: 0.22 })
-  teaSet(p, 2.6, Y + 0.5, -1.05)
+  p.at([2.6, Y, -1.05], 0, () => reel(p, teal, { r: 0.27, h: 0.42 }))
+  button(p, [2.6, Y + 0.42, -1.05], cream, { r: 0.58 })
+  teaSet(p, 2.6, Y + 0.54, -1.05)
   post(p, 2.6, -1.05, 0.5)
-  for (const x of [1.72, 3.48]) p.lathe([[0.15, 0], [0.2, 0.1], [0.2, 0.28], [0.16, 0.38], [0, 0.39]], [x, Y, -1.05], '#6a9ab8', { seg: 18, rough: 0.35 }), p.ring([0.2, 0.016], [x, Y + 0.19, -1.05], cream, { seg: 20, sides: 5 })
+  for (const x of [1.72, 3.48]) p.at([x, Y, -1.05], 0, () => reel(p, '#3f78a8', { r: 0.2, h: 0.39 }))
   for (const s of [-1, 1]) {
     p.box([0.12, 1.25, 0.12], [s * 1.25, Y, -1.95], darkWood, { b: 0.04 })
     p.box([0.36, 0.36, 0.36], [s * 1.25, Y + 1.2, -1.95], '#ffd690', { b: 0.06, ...glow(1.7) })
@@ -183,9 +184,10 @@ function keep(p, k) {
 
   // The hall: floor boards, far walls with timber, and low sills on your side.
   p.box([8.4, 0.14, 5.2], [0, Y, -5.35], '#c6b698', { b: 0.05, rough: 0.8 })
-  for (let i = 0; i < 13; i++) {
+  p.box([8.1, 0.02, 4.1], [0, H - 0.02, -5.8], '#5a3420', { b: 0 })
+  for (let i = 0; i < 12; i++) {
     const cut = ((i * 5) % 7) - 3
-    for (const [a, b, t] of [[-4, cut, i % 2], [cut, 4, (i + 1) % 2]]) p.box([b - a - 0.02, 0.03, 0.285], [(a + b) / 2, H - 0.014, -7.6 + i * 0.302], t ? '#b87848' : '#ac6d40', { b: 0.01, rough: 0.4 })
+    for (const [a, b, t] of [[-4.05, cut, i % 2], [cut, 4.05, (i + 1) % 2]]) stick(p, [(a + b) / 2, H - 0.014, -7.58 + i * 0.327], b - a - 0.01, { wide: 0.317, thick: 0.03, tone: t ? '#c98650' : '#b87442', rough: 0.4 })
   }
   p.box([8.4, TALL, 0.18], [0, H, -7.85], plaster, { b: 0.03, rough: 0.8 })
   p.box([0.18, TALL, 4.1], [-4.1, H, -5.85], plaster, { b: 0.03, rough: 0.8 })
@@ -210,7 +212,9 @@ function keep(p, k) {
   scroll(p, 0, H + 0.82, -7.7, 1.15, 1.02, hills(p))
   scroll(p, -0.98, H + 0.8, -7.7, 0.36, 1.06, bamboo(p))
   scroll(p, 0.98, H + 0.8, -7.7, 0.36, 1.06, bamboo(p))
-  table(p, 0, H, -7.35, 2.3, 0.44, { tall: 0.62 })
+  for (const s of [-1, 1]) p.at([s * 0.86, H, -7.35], 0, () => reel(p, pillar, { r: 0.21, h: 0.56 }))
+  stick(p, [0, H + 0.56, -7.35], 2.4, { wide: 0.43 })
+  solid(p, 0, -7.35, 2.3, 0.44)
   vase(p, -0.75, H + 0.62, -7.35, '#4f86b8', 1.05)
   p.rod([[-0.75, H + 0.9, -7.35], [-0.7, H + 1.2, -7.33], [-0.84, H + 1.42, -7.33]], 0.016, darkWood, { sides: 5 })
   for (let i = 0; i < 9; i++) p.ball(0.055, [-0.75 + Math.sin(i * 2.4) * (0.05 + i * 0.016), H + 1.05 + i * 0.042, -7.35 + Math.cos(i * 2.4) * 0.08], i % 3 ? '#f7aebc' : '#ffe0e6', { seg: 8, rough: 1 })
@@ -224,9 +228,11 @@ function keep(p, k) {
   // Soft light from above. Its lanterns hang from the roof, so they leave with it.
   for (const [x, z] of [[-2.7, -5.6], [0.4, -5.2], [3.0, -5.6]]) lampAt(p, x, H + 1.9, z, { power: 0.8, reach: 3.6, size: 0 })
 
-  // Tea in the middle of the room.
+  // Tea in the middle of the room, on a domino that lies on four dice.
   rug(p, 1.0, H + 0.02, -5.6, 3.4, 2.4, ['#a83a2e', '#f0d08a', '#3f6a9a', '#4a7cae'])
-  table(p, 1.0, H + 0.04, -5.55, 1.5, 0.85, { tall: 0.46 })
+  for (const s of [-1, 1]) for (const e of [-1, 1]) p.at([1.0 + s * 0.56, H + 0.04, -5.55 + e * 0.22], 0, () => die(p, 0.24))
+  p.at([1.0 - 0.76, H + 0.39, -5.55], [-PI / 2, 0, -PI / 2], () => domino(p, [5, 4], { size: 0.66 }))
+  solid(p, 1.0, -5.55, 1.5, 0.85)
   teaSet(p, 1.1, H + 0.5, -5.5)
   p.box([0.15, 0.18, 0.15], [0.52, H + 0.5, -5.7], '#ffd98f', { b: 0.04, ...glow(2.2) })
   p.box([0.2, 0.035, 0.2], [0.52, H + 0.67, -5.7], darkWood, { b: 0.015 })
@@ -237,32 +243,27 @@ function keep(p, k) {
 
   // My desk by the wall: brushes, paper, and a laptop that is still on.
   p.at([-3.5, 0, -5.05], PI / 2, () => {
-    table(p, 0, H, 0, 1.6, 0.66, { tall: 0.54, tone: wood })
-    set(p, 'laptop', -0.15, H + 0.54, 0, { firm: false })
-    p.lathe([[0, 0], [0.06, 0], [0.07, 0.16], [0.055, 0.16], [0, 0.05]], [0.5, H + 0.54, -0.16], '#3a8a7c', { seg: 12 })
-    for (const s of [-1, 0, 1]) p.rod([[0.5 + s * 0.02, H + 0.6, -0.16], [0.5 + s * 0.06, H + 0.84, -0.14 + s * 0.03]], 0.013, darkWood, { sides: 5 }), p.ball([0.02, 0.035, 0.02], [0.5 + s * 0.064, H + 0.87, -0.137 + s * 0.032], cream, { seg: 6 })
-    p.box([0.4, 0.014, 0.28], [0.45, H + 0.54, 0.13], '#fdf5e2', { b: 0 })
+    set(p, 'desk', 0, H, 0, { tone: pillar })
+    set(p, 'laptop', -0.15, H + 0.565, -0.04, { firm: false })
+    p.lathe([[0, 0], [0.06, 0], [0.07, 0.16], [0.055, 0.16], [0, 0.05]], [0.5, H + 0.565, -0.16], '#3a8a7c', { seg: 12 })
+    for (const s of [-1, 0, 1]) p.rod([[0.5 + s * 0.02, H + 0.62, -0.16], [0.5 + s * 0.06, H + 0.86, -0.14 + s * 0.03]], 0.013, darkWood, { sides: 5 }), p.ball([0.02, 0.035, 0.02], [0.5 + s * 0.064, H + 0.89, -0.137 + s * 0.032], cream, { seg: 6 })
+    p.box([0.36, 0.014, 0.24], [0.44, H + 0.565, 0.08], '#fdf5e2', { b: 0 })
     set(p, 'chair', -0.15, H, 0.64, { turn: PI, tone: '#5a4fe8' })
   })
   lampAt(p, -3.3, H + 0.75, -4.95, { tone: '#8fc4ff', power: 0.35, reach: 1.6, size: 0 })
-  // A shelf with uneven boxes for vases, books and a trophy.
+  // A cabinet of matchboxes with fifteen drawers. Books, a vase and a trophy stand on it.
   p.at([-3.82, H, -6.75], PI / 2, () => {
-    p.box([1.5, 1.6, 0.05], [0, 0, -0.14], '#c08a56', { b: 0 })
-    for (const x of [-0.75, 0.75]) p.box([0.08, 1.66, 0.36], [x, 0, 0], darkWood, { b: 0.03 })
-    for (const [x, y, w] of [[0, 0, 1.5], [0, 1.56, 1.6], [-0.3, 0.42, 0.9], [0.45, 0.62, 0.6], [-0.4, 0.86, 0.7], [0.32, 1.08, 0.86]]) p.box([w, 0.06, 0.34], [x, y, 0], darkWood, { b: 0.022 })
-    for (const [x, y, h] of [[0.15, 0.05, 1.03], [-0.05, 0.9, 0.66]]) p.box([0.06, h, 0.34], [x, y, 0], darkWood, { b: 0.02 })
-    row(p, -0.32, 0.48, 0, 0.72, 0.3)
-    row(p, 0.42, 1.14, 0, 0.56, 0.32)
-    for (const [x, y, c] of [[-0.42, 0.06, '#4f86b8'], [-0.42, 0.92, '#fff1dc'], [0.45, 0.06, '#5f9a72']]) vase(p, x, y, 0, c, 0.88)
-    p.lathe([[0.07, 0], [0.07, 0.04], [0.02, 0.08], [0.02, 0.13], [0.09, 0.2], [0.1, 0.3], [0.08, 0.3]], [0.45, 0.68, 0], gold, { seg: 14, rough: 0.3 })
+    set(p, 'cabinet', 0, 0, 0, { tone: pillar })
+    row(p, -0.38, 1.47, 0, 0.6, 0.32)
+    vase(p, 0.14, 1.47, 0, '#4f86b8', 0.95)
+    p.lathe([[0.07, 0], [0.07, 0.04], [0.02, 0.08], [0.02, 0.13], [0.09, 0.2], [0.1, 0.3], [0.08, 0.3]], [0.52, 1.47, 0], gold, { seg: 14, rough: 0.3 })
   })
-  solid(p, -3.82, -6.75, 0.4, 1.6)
 
-  // A daybed with cushions and a cat, a folding screen behind it, and what I play with.
-  for (const a of [-1, 1]) for (const b of [-1, 1]) p.cyl([0.05, 0.065, 0.14], [3.4 + a * 0.4, H, -5.15 + b * 0.85], darkWood, { seg: 10 })
-  p.box([1.04, 0.2, 2.04], [3.4, H + 0.12, -5.15], darkWood, { b: 0.06 })
-  p.box([0.94, 0.17, 1.92], [3.4, H + 0.28, -5.15], '#e8a94a', { b: 0.08, rough: 0.9 })
-  p.box([0.14, 0.42, 2.04], [3.86, H + 0.24, -5.15], darkWood, { b: 0.055 })
+  // A daybed in the tray of a matchbox, with cushions and a cat, two playing cards as a screen behind it, and what I play with.
+  const tray = { of: 'card', rough: 0.8, b: 0.012 }
+  p.box([1.04, 0.05, 2.04], [3.4, H, -5.15], '#e9cfa0', tray)
+  for (const s of [-1, 1]) p.box([0.05, 0.36, 2.04], [3.4 + s * 0.495, H, -5.15], teal, tray), p.box([1.04, 0.36, 0.05], [3.4, H, -5.15 + s * 0.995], teal, tray)
+  p.box([0.93, 0.4, 1.92], [3.4, H + 0.04, -5.15], '#e8a94a', { b: 0.12, rough: 1 })
   for (const [z, c] of [[-5.86, '#a83a2e'], [-4.46, '#3f6a9a']]) p.box([0.42, 0.36, 0.17], [3.62, H + 0.42, z], c, { b: 0.08, turn: PI / 2, rot: [-0.3, 0, 0], rough: 0.9 })
   solid(p, 3.4, -5.15, 1.0, 2.0)
   p.at([3.3, H + 0.45, -5.15], 0.4, () => {
@@ -273,7 +274,7 @@ function keep(p, k) {
     p.rod([[-0.18, 0.06, 0.02], [-0.16, 0.05, 0.16], [0.0, 0.05, 0.2]], 0.034, '#d0843a', { sides: 7 })
     for (const x of [-0.1, 0, 0.09]) p.ball([0.02, 0.012, 0.1], [x, 0.235, -0.01], '#d0843a', { seg: 7 })
   })
-  for (let i = 0; i < 4; i++) p.at([2.55 + i * 0.4, H, -6.95 + (i % 2) * 0.16], i % 2 ? 0.45 : -0.45, () => lattice(p, 0, 0.1, 0, 0.36, 1.25, { frame: darkWood, k: 0.5, step: 0.17 }))
+  for (const [i, x] of [2.75, 3.54].entries()) p.at([x, H, -6.9], i ? -0.42 : 0.42, () => playingCard(p, [0.88, 1.3], i))
   solid(p, 3.15, -6.87, 1.7, 0.4)
   p.at([-2.55, H + 0.98, -7.68], 0, () => {
     p.ring([0.17, 0.024], [0, 0.42, 0.03], '#e2503f', { seg: 20, sides: 6, rot: [PI / 2, 0, 0.4] })

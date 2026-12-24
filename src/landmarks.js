@@ -1,6 +1,7 @@
 // Ten of the 11 places: what they look like from outside, and the room that shows what I did there. (The house has its own file.)
 // See kits.js for how k says where things stand.
 import { Euler, Matrix4 } from 'three'
+import { make, many, put } from './copies.js'
 import { bare, brick, card, carton, cuts, doorway, faces, FLOOR, hole, knobs, luck, painted, showcase, TALL, timber, tin, wallLamp, win } from './facade.js'
 import { row, set } from './furniture.js'
 import { awning, cream, fresh, glow, gold, ink, lampAt, leaf, plant, post, roundRug, rug, solid, steel, wood } from './kit.js'
@@ -21,9 +22,22 @@ const lying = { rot: [PI / 2, 0, 0] } // for discs that hang on a wall
 const line = (p, points, r, tone, o) => p.rod(points, r, tone, { sides: 5, ...o })
 const magnets = ['#e2483f', '#ffc62e', '#3fa8e0', '#58b44f', '#f5862e'] // letters from the door of a fridge
 // The marble run around the Confluent tower: where stream 0 or 1 is at height t, from 0 to 1. Both end at the same spot.
-export const chute = (i, t) => {
+const chute = (i, t) => {
   const a = PI / 4 + t * PI * (5 + i), r = 2.26 - t * 1.03
   return [Math.cos(a) * r, top + 0.34 + t * 4.8, Math.sin(a) * r]
+}
+// Marbles that roll down it again and again. They leave with the roof.
+export function marbles(scene, { x, z, melt }) {
+  const balls = Array.from({ length: 10 }, (_, i) => ({ x, z, tint: magnets[(i * 2) % 5] }))
+  const mesh = many(scene, make((p) => p.ball(0.15, [0, 0, 0], '#fff', { seg: 14, rough: 0.06, tint: true })), balls, { melt, veil: 1 })
+  mesh.frustumCulled = false
+  return (time) => {
+    for (const i of balls.keys()) {
+      const t = (time * 0.07 + i * 0.1) % 1, [along, y, out] = chute(i % 2, 1 - t)
+      put(mesh, i, { x: x + along, y: y + 0.15, z: z + out, s: Math.min(1, t * 30, (1 - t) * 30) })
+    }
+    mesh.instanceMatrix.needsUpdate = true
+  }
 }
 
 // Bars that say how sure somebody is about something.
@@ -105,11 +119,13 @@ export function raisePlaces() {
         p.box([2.5, 0.05, 0.12], [-1.75, 0.7, 0.09], wood, { b: 0.022 })
         for (const [x, c] of [[-2.2, '#fff'], [-2.0, '#ffd27a'], [-1.2, '#f49ab8']]) p.cyl([0.018, 0.018, 0.12], [x, 0.77, 0.1], c, { seg: 7, rot: [0, 0, PI / 2], b: 0 })
         // When I expect to graduate.
-        p.box([0.92, 1.02, 0.05], [0.62, 0.78, 0.02], cream, { b: 0.02 })
-        p.box([0.92, 0.36, 0.06], [0.62, 1.46, 0.02], '#c8503f', { b: 0.025 })
-        p.text('DEC', 0.2, [0.62, 1.54, 0.07], '#fff8e8', { fat: 0.17 })
-        p.text('2027', 0.3, [0.62, 1.0, 0.06], '#2f5a48', { fat: 0.17 })
-        for (const s of [-1, 1]) p.cyl([0.03, 0.03, 0.1], [0.62 + s * 0.25, 1.77, 0.06], steel, { seg: 8 })
+        p.at([0.1, 0.92, 0], 0, () => {
+          p.box([0.92, 1.02, 0.05], [0, 0, 0.02], cream, { b: 0.02 })
+          p.box([0.92, 0.36, 0.06], [0, 0.68, 0.02], '#c8503f', { b: 0.025 })
+          p.text('DEC', 0.2, [0, 0.76, 0.07], '#fff8e8', { fat: 0.17 })
+          p.text('2027', 0.3, [0, 0.22, 0.06], '#2f5a48', { fat: 0.17 })
+          for (const s of [-1, 1]) p.cyl([0.03, 0.03, 0.1], [s * 0.25, 0.99, 0.06], steel, { seg: 8 })
+        }, 0.8)
         pane(p, 3.35, 0.95, 0.75, 0.8, { curtain: '#eab243' })
       })
       for (const t of [5.5, 6.55]) set(p, 'shelf', u(t), 0, v(0.18), { tone: '#eab243' })
@@ -392,7 +408,7 @@ export function raisePlaces() {
 
   // ---- PCL: a half-built house next to a crane. The site office is in the ground floor.
   place('pcl', {
-    style: { wall: '#ecd4ae', dado: null, floor: ['#cfc4ba', '#c2b7ae'], tiles: 0.9, cap: '#e8a93c', sill: '#b8acaa', rail: '#a8683c' },
+    style: { wall: '#ecd4ae', dado: null, floor: ['#cfc4ba', '#c2b7ae'], tiles: 0.9, cap: '#e8a93c', rail: '#a8683c' },
     inside(p, k) {
       const { u, v, turn } = k
       // Studs in the walls: nobody has painted here yet.

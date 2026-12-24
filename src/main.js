@@ -6,7 +6,7 @@ import { ground } from './ground.js'
 import { raiseHome } from './home.js'
 import { raiseOthers } from './kits.js'
 import { dimmer, lamps, lightUp } from './lamps.js'
-import { crane, craneArm, raisePlaces, shuttle, site } from './landmarks.js'
+import { crane, craneArm, marbles, raisePlaces, shuttle, site } from './landmarks.js'
 import { locals } from './locals.js'
 import { clearing, cut, hero, hush, Lens, lights, me, mood, paint, stage, studio, wind } from './look.js'
 import { market } from './market.js'
@@ -15,6 +15,7 @@ import { places } from './places.js'
 import { Homes, raise, rooms } from './rooms.js'
 import { phone } from './shapes.js'
 import { street } from './street.js'
+import { windKey } from './things.js'
 import { hideHint, isOpen, moveSay, moveSign, open, say, setNear } from './ui.js'
 import { Walker } from './walker.js'
 import { floorAt, survey } from './world.js'
@@ -22,7 +23,7 @@ import { floorAt, survey } from './world.js'
 const canvas = document.getElementById('town')
 const { clamp, lerp, smootherstep } = MathUtils
 // How strong the lamps are along the streets, in the market and in rooms.
-const bright = { street: 0.45, market: 0.5, room: 1.3 }
+const bright = { street: 0.45, market: 0.42, room: 1.3 }
 
 function start() {
   const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance' })
@@ -37,8 +38,7 @@ function start() {
 
   // The city. Lamps that come next are as strong as the dimmer says.
   dimmer.value = bright.street
-  const nook = bedroom(scene)
-  ground(scene)
+  const nook = bedroom(scene), swim = ground(scene)
   raisePlaces()
   raiseOthers()
   raiseHome()
@@ -54,6 +54,10 @@ function start() {
   add((p) => p.at([plot.x, 0, plot.z], 0, () => site(p)), { veil: 1 })
   const arm = add(craneArm)
   arm.position.set(plot.x + crane.x, crane.y, plot.z + crane.z)
+  const roll = marbles(scene, rooms.find((room) => room.id === 'confluent'))
+  // Peter's house is a toy to wind up. The key on its roof turns, and leaves with the roof.
+  const home = rooms.find((room) => room.clear), key = add((p) => windKey(p, 3), { melt: home.melt, veil: 1 })
+  key.position.set(home.x, 5.2, -5.45)
   const cars = street(scene)
   dimmer.value = bright.market
   const seats = market(scene)
@@ -75,7 +79,7 @@ function start() {
     return mesh
   }
   const halo = ring(0.56, 0.09), flag = ring(0.42, 0.1, 0)
-  const home = rooms.find((room) => room.clear), rally = rooms.find((room) => room.rally), bird = add((p) => shuttle(p, 0.8, undefined, 0.35))
+  const rally = rooms.find((room) => room.rally), bird = add((p) => shuttle(p, 0.8, undefined, 0.35))
 
   // Phones draw fewer dots, with a simpler blur.
   const lens = new Lens(renderer, phone ? { spots: 18, touches: 7, samples: 2 } : {})
@@ -91,7 +95,7 @@ function start() {
   const views = {
     far: { lens: 20, down: 29, high: 82, wide: 104 },
     walk: { lens: 56, down: 38, high: 15, wide: 10, lead: 2.5 },
-    inside: { lens: 40, down: 45, high: 14.2, wide: 8.6, lead: 0 },
+    inside: { lens: 46, down: 42, high: 12, wide: 8.6, lead: 0.3 },
   }
   const camera = new PerspectiveCamera(20, 1, 1, 200)
   const slope = Math.PI / 4, back = new Vector3()
@@ -137,14 +141,18 @@ function start() {
   function frame() {
     const k = smootherstep(close, 0, 1)
     // Near the edge of the rug the view stays over the city, but shows some of the room.
-    const [x, z] = [lerp(-9, clamp(focus.x, -24, 24), k), lerp(-9, clamp(focus.z, -16, 14), k)]
+    // A phone sees less of the room, so there the opening looks a little to the right, where the bear sits.
+    const aside = camera.aspect < 0.7 ? 3.5 : 0
+    const [x, z] = [lerp(aside - 9, clamp(focus.x, -24, 24), k), lerp(-9 - aside, clamp(focus.z, -16, 14), k)]
     const [lens, down, high, wide, lead] = ['lens', 'down', 'high', 'wide', 'lead'].map((key) => lerp(views.walk[key], views.inside[key], inner))
+    // On a narrow screen the picture is taken from farther away, and more of it is sharp.
     const away = Math.min(330, reach(views.far)), near = reach({ lens, high, wide })
+    const deep = lerp(away / reach({ ...views.far, wide: 0 }), near / reach({ lens, high, wide: 0 }), k)
     aim(x, lerp(9, 0.8 + focus.y + lead, k), z, away * (near / away) ** k, lerp(views.far.lens, lens, k), lerp(views.far.down, down, k), k)
     light.cover(ground4.map((spot, i) => whole[i].clone().lerp(spot, k)))
     light.follow(x, z)
     sharp.set(lerp(walker.at.x, focus.x, inner) * k, (walker.at.y + 0.8) * k, lerp(walker.at.z, focus.z, inner) * k)
-    zone.set(lerp(18, lerp(3, 3.8, inner), k), lerp(46, lerp(50, 16, inner), k), lerp(40, lerp(14, 9, inner), k))
+    zone.set(lerp(18, lerp(3, 3.8, inner), k), lerp(46, lerp(50, 16, inner), k), lerp(56, lerp(14, 9, inner), k)).multiplyScalar(deep)
     me.value.copy(walker.at)
     hero.value.set(walker.at.x, walker.at.y + 0.8, walker.at.z, 1).applyMatrix4(camera.matrixWorldInverse)
     hero.value.w = 1.9
@@ -233,7 +241,10 @@ function start() {
     if (isOpen()) keys.clear()
     walker.update(dt, push)
     wind.value += still
-    nook.run(still)
+    nook.run(still, walker.at)
+    swim(wind.value)
+    roll(wind.value)
+    key.rotation.y = wind.value * 1.4
     if (still) cars.drive(dt, walker.at)
     cars.dodge(walker.at)
     walker.dress()
