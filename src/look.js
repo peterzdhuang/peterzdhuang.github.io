@@ -1,4 +1,4 @@
-// The look: a hand-painted scale model in warm, low sun, seen through a tilt-shift lens with one thin sharp slice.
+// The look: a plastic toy city at night, seen through a tilt-shift lens with one thin sharp slice.
 import {
   AdditiveBlending,
   BackSide,
@@ -23,8 +23,6 @@ import {
   Scene,
   ShaderMaterial,
   SphereGeometry,
-  SRGBColorSpace,
-  UnsignedByteType,
   Vector2,
   Vector3,
   Vector4,
@@ -35,28 +33,30 @@ import { half } from './world.js'
 
 export const wind = { value: 0 }
 
-// The light the city stands in. These are the values of the live site. A prototype changes them before anything is built.
+// The light the city stands in: a clear night, blue enough that every wall keeps its own colour, and warm lamps.
 export const mood = {
-  sun: '#ffe4bd', strength: 3.5, from: [21, 20, 11.5], soft: 3,
-  sky: '#a9c8ef', rim: '#ffe9cc', floor: '#8a6a4c', fill: 0.62,
-  lamps: 0, // how strong lamps light what stands around them
-  shine: 0, // how strong glowing things glow
-  halo: 0, // the round spot of light around each lamp
-  home: 0, // how many windows are lit
-  dark: [0.2, 0.13, 0.12], // what contact shade fades to
-  low: [1.02, 1, 0.97], high: [1.02, 1, 0.97], // the tint of the darks and of the lights
-  rich: 1.05, corner: 0.75, curve: 0.4, bloom: 0.09, spark: [0.6, 1.1], reach: 0.019,
-  table: '#33424b', asphalt: '#565863', concrete: '#d8cdb8',
+  sun: '#dde0ff', strength: 1.35, from: [-13, 18, 9], soft: 4, // the moon
+  sky: '#6b7ab0', rim: '#80709e', floor: '#3a2e48', fill: 0.8,
+  lamps: 1.6, // how strong lamps light what stands around them
+  shine: 1.3, // how strong glowing things glow
+  halo: 0.6, // the round spot of light around each lamp
+  sheen: [0.2, 0.24, 0.5], // the pale light along the edge of every toy
+  dark: [0.1, 0.09, 0.2], // what contact shade fades to
+  low: [0.93, 0.96, 1.08], high: [1.04, 1, 0.94], // the tint of the darks and of the lights
+  rich: 1.06, corner: 0.7, curve: 0.22, bloom: 0.055, spark: [0.8, 2.0], reach: 0.021,
+  table: '#1d2233', asphalt: '#5e5c70', concrete: '#aca2b0',
 }
 
 // Lamp light for every surface comes from two small maps of the ground, so a hundred lamps cost the same as one (see lamps.js).
 const none = new DataTexture(new Uint8Array(4), 1, 1)
 none.needsUpdate = true
 export const lampLight = { map: { value: none }, aim: { value: none } }
-// Where the walker is, as the camera sees it, and how wide the things in front of the walker open up.
-export const hero = { value: new Vector4(0, 0, -1, 0) }
+// Where the walker is, as the camera sees it, and how wide the things in front of the walker open up. `me` is the same spot in the city.
+export const hero = { value: new Vector4(0, 0, -1, 0) }, me = { value: new Vector3() }
 // The room you are in (west, east, north, south), and how much lamp light is left outside of it.
 export const stage = { value: new Vector4(-99, 99, -99, 99) }, hush = { value: 1 }
+// The walls of that room, and how far everything that stands between you and them has opened up (0 to 1).
+export const cut = { value: new Vector4() }, clearing = { value: 0 }
 const spill = (at) => `mix(hush, 1.0, step(stage.x, ${at}.x) * step(${at}.x, stage.y) * step(stage.z, ${at}.z) * step(${at}.z, stage.w))`
 
 // Brush marks for every surface: red = big blotches, green = middle ones, blue = fine flock, alpha = long wood streaks.
@@ -87,25 +87,28 @@ const marks = (() => {
   return { value: t }
 })()
 
-// Matte model paint for everything built from Parts. The colour's fourth number says what a surface is:
-// under 0.1 glass or water, about 0.9 paving slabs, 1 flock (lawns and leaves), above 1 something that glows, anything else plain paint.
-// `sway` lets leaves move in the wind, `wood` draws long streaks and planks of that width.
+// Toy plastic for everything built from Parts. The colour's fourth number says how rough a surface is:
+// under 0.1 glass or water, about 0.5 plastic, about 0.9 paving slabs, 1 flock (lawns and leaves), and above 1.03 it glows.
+// `sway` lets leaves move in the wind, `wood` draws long streaks and planks of that width, `tinted` lets each copy have its own colour.
 // `melt` holds the height above which the thing is gone, `veil` opens it around the walker behind it (1 is a wide hole), `pose` moves limbs (see people.js).
-export function paint({ sway = 0, wood = 0, melt, veil = 0, pose = {}, ...options } = {}) {
+// Things with a veil also open up in front of the room you are in, as far as `clear` says, unless they are its own doors (`hinged`).
+export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hinged = false, pose = {}, tinted = false, ...options } = {}) {
   const m = new MeshStandardMaterial({ vertexColors: true, ...options })
-  const { lamps, shine } = mood
+  const { lamps, shine, sheen } = mood
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { marks, wind, hero, stage, hush, lampMap: lampLight.map, lampAim: lampLight.aim })
+    Object.assign(s.uniforms, { marks, wind, hero, me, stage, hush, cut, clearing: clear, lampMap: lampLight.map, lampAim: lampLight.aim })
     if (melt) s.uniforms.melt = melt
-    s.vertexShader = `uniform float wind;\nvarying vec3 spot, place;\n${pose.pars ?? ''}\n${s.vertexShader}`
-      .replace('#include <color_vertex>', `#include <color_vertex>\n${pose.color ?? ''}`)
+    const foot = sway ? 'varying vec3 foot; // where a tree stands, so all of it opens or nothing' : ''
+    s.vertexShader = `uniform float wind;\nvarying vec3 spot, place;\n${foot}\n${tinted ? 'attribute vec3 tint;' : ''}\n${pose.pars ?? ''}\n${s.vertexShader}`
+      .replace('#include <color_vertex>', `#include <color_vertex>\n${tinted ? 'if (vColor.a < 0.0) vColor = vec4(vColor.rgb * tint, -vColor.a);' : ''}\n${pose.color ?? ''}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${pose.normal ?? ''}`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         spot = position;
         ${pose.vertex ?? ''}
-        ${sway ? `vec2 root = instanceMatrix[3].xz;
+        ${sway ? `foot = (modelViewMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 1.0)).xyz;
+        vec2 root = instanceMatrix[3].xz;
         float gust = sin(wind * 1.4 + root.x * 0.5 + root.y * 0.7) + 0.5 * sin(wind * 2.9 + root.x * 1.7);
         transformed.xz += vec2(gust, gust * 0.4) * ${sway.toFixed(4)} * position.y * position.y;` : ''}`,
       )
@@ -119,19 +122,32 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, pose = {}, ...option
         place = (modelMatrix * there).xyz;`,
       )
     s.fragmentShader = `uniform sampler2D marks, lampMap, lampAim;
-      uniform vec4 hero, stage;
-      uniform float hush;
+      uniform vec4 hero, stage, cut;
+      uniform vec3 me;
+      uniform float hush, clearing;
       ${melt ? 'uniform float melt;' : ''}
       varying vec3 spot, place;
+      ${foot}
       float fizz() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
       ${s.fragmentShader}`
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
         ${melt ? 'if (place.y > melt + fizz() * 0.6) discard;' : ''}
-        ${veil ? `vec3 ray = normalize(hero.xyz);
-        float along = dot(-vViewPosition, ray), wide = hero.w * ${veil.toFixed(2)};
-        if (along < length(hero.xyz) - 1.0 && fizz() > smoothstep(wide * 0.8, wide * 0.92, length(-vViewPosition - ray * along))) discard;` : ''}`,
+        ${veil ? `vec3 ray = normalize(hero.xyz), off = -vViewPosition - ray * dot(-vViewPosition, ray);
+        // The hole is small in things right in front of you and ends just over your head, so a name above a door stays whole.
+        float gap = length(hero.xyz) - dot(${sway ? 'foot' : '-vViewPosition'}, ray), wide = hero.w * ${sway ? veil.toFixed(2) : `min(${veil.toFixed(2)}, max(0.3, 0.15 + gap * 0.3))`};
+        if (off.y > 0.0) off.y *= max(wide / 0.85, 1.0);
+        if (gap > 0.5 && fizz() > smoothstep(wide * 0.84, wide * 0.92, length(off))) discard;` : ''}
+        ${veil && !hinged ? `if (clearing > fizz()) {
+          // Follows your look further down, and finds out if it goes into the room.
+          vec3 way = place - cameraPosition;
+          for (int i = 0; i < 4; i++) {
+            float y = 0.2 + float(i) * 0.65;
+            vec2 at = cameraPosition.xz + way.xz * (y - cameraPosition.y) / way.y;
+            if (place.y > y + 0.05 && at.x > cut.x && at.x < cut.y && at.y > cut.z && at.y < cut.w) discard;
+          }
+        }` : ''}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -143,7 +159,7 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, pose = {}, ...option
         diffuseColor.rgb *= smoothstep(0.0, 0.05, abs(fract(q.y / ${wood.toFixed(1)}) - 0.5) * -1.0 + 0.5) * 0.6 + 0.4;` : `
         vec4 big = texture2D(marks, q * 0.07), small = texture2D(marks, q * 0.45);
         float flock = step(0.97, vColor.a) * step(vColor.a, 1.03);
-        diffuseColor.rgb *= 1.0 + (big.r - 0.5) * mix(0.16, 0.4, flock) + (small.g - 0.5) * mix(0.1, 0.35, flock) + (small.b - 0.5) * flock * 0.55;
+        diffuseColor.rgb *= 1.0 + (big.r - 0.5) * mix(0.1, 0.22, flock) + (small.g - 0.5) * mix(0.05, 0.16, flock) + (small.b - 0.5) * flock * 0.2;
         // Joints between the slabs of a sidewalk.
         if (abs(vColor.a - 0.9) < 0.015 && side.y > 0.6) {
           vec2 grid = spot.xz / 0.625, edge = 0.5 - abs(fract(grid) - 0.5), thin = fwidth(grid);
@@ -152,26 +168,33 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, pose = {}, ...option
           diffuseColor.rgb *= 0.95 + 0.1 * texture2D(marks, floor(grid) * vec2(0.137, 0.291)).b;
         }`}`,
       )
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.3, 1.0, smoothstep(0.02, 0.5, vColor.a));')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vColor.a > 1.03 ? 0.6 : clamp(vColor.a, 0.25, 1.0);')
       .replace(
         '#include <emissivemap_fragment>',
-        lamps || shine
-          ? `vec3 facing = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+        `vec3 facing = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
         // A wall gets the light of the air in front of it, not of what is behind it.
         vec2 plan = (place.xz + facing.xz * 0.3) / vec2(${(half.x * 2).toFixed(1)}, ${(half.z * 2).toFixed(1)}) + 0.5;
         vec3 aim = texture2D(lampAim, plan).xyz;
         float over = max(place.y - aim.y, 0.0);
-        float lit = smoothstep(-0.45, 1.0, dot(facing, normalize(vec3(aim.x, aim.y - place.y + 0.001, aim.z)))) * exp(-over * over);
-        totalEmissiveRadiance += diffuseColor.rgb * (texture2D(lampMap, plan).rgb * lit * ${lamps.toFixed(2)} + max(vColor.a - 1.03, 0.0) * ${shine.toFixed(2)}) * ${spill('place')};`
-          : '',
+        vec3 toLamp = normalize(vec3(aim.x, aim.y - place.y + 0.001, aim.z)), toEye = normalize(cameraPosition - place);
+        vec3 lamplight = texture2D(lampMap, plan).rgb * exp(-over * over) * ${lamps.toFixed(2)};
+        float lit = ${pose.vertex ? 'max(smoothstep(-0.45, 1.0, dot(facing, toLamp)), 0.62)' : 'smoothstep(-0.45, 1.0, dot(facing, toLamp))'};
+        // A little warm light goes where you go, a step in front of your face.
+        vec3 toMe = me + vec3(0.9, 1.5, 0.9) - place;
+        lamplight += vec3(1.0, 0.74, 0.46) * 0.42 * smoothstep(3.4, 0.6, length(toMe)) * max(dot(facing, normalize(toMe)), 0.0);
+        // Plastic: a soft spot of the nearest lamp on round parts, and a pale sheen where a shape turns away from you.
+        float gloss = pow(max(dot(facing, normalize(toLamp + toEye)), 0.0), mix(70.0, 12.0, roughnessFactor)) * (1.0 - roughnessFactor) * 0.42;
+        float edge = pow(1.0 - max(dot(facing, toEye), 0.0), 3.0);
+        totalEmissiveRadiance += (lamplight * (diffuseColor.rgb * lit + gloss + edge * 0.1) + diffuseColor.rgb * max(vColor.a - 1.03, 0.0) * ${shine.toFixed(2)}) * ${spill('place')}
+          + ${vec(sheen)} * edge * (diffuseColor.rgb + 0.06);`,
       )
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= smoothstep(0.98, 0.3, roughnessFactor) * 0.8 + 0.1;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= smoothstep(0.98, 0.3, roughnessFactor) * 0.7 + 0.1;')
   }
-  m.customProgramCacheKey = () => `paint${sway}${wood}${!!melt}${veil}${!!pose.vertex}`
+  m.customProgramCacheKey = () => `paint${sway}${wood}${!!melt}${veil}${hinged}${!!pose.vertex}${tinted}`
   return m
 }
 
-// What the model stands in: a warm room with soft light from above. It fills the shade and shows up in windows.
+// What the model stands in: a dark room with soft blue light from above. It fills the shade and shows up in windows.
 export function studio(renderer) {
   const scene = new Scene()
   const dome = new SphereGeometry(20, 32, 16)
@@ -191,7 +214,7 @@ export function studio(renderer) {
   return texture
 }
 
-// One low sun. Its shadow box fits the ground you can see, so a small shadow map stays sharp.
+// The moon. Its shadow box fits the ground you can see, so a small shadow map stays sharp.
 export function lights(texels) {
   const from = new Vector3(...mood.from)
   const across = new Vector3(0, 1, 0).cross(from).normalize()
@@ -233,9 +256,8 @@ export class Lens {
   constructor(renderer, { spots = 34, touches = 12, samples = 4 } = {}) {
     this.renderer = renderer
     const target = (o) => new WebGLRenderTarget(1, 1, { depthBuffer: false, ...o })
-    // With lamps on, dots may be brighter than white.
-    this.sharp = target({ depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1), type: mood.shine ? HalfFloatType : UnsignedByteType })
-    if (!mood.shine) this.sharp.texture.colorSpace = SRGBColorSpace
+    // Lamps make dots brighter than white.
+    this.sharp = target({ depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1), type: HalfFloatType })
     this.shade = target()
     this.small = target({ type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
     this.soft = target({ type: HalfFloatType })
@@ -361,13 +383,13 @@ export class Lens {
       vec3 c = darken(texture2D(sharp, at).rgb, touch(at));
       c = mix(c, s.rgb, max(smoothstep(0.01, 0.12, abs(blur(at))), s.a));
       c += (textureLod(glow, at, 1.0).rgb + textureLod(glow, at, 2.5).rgb + textureLod(glow, at, 4.0).rgb) * ${mood.bloom.toFixed(3)};
-      ${mood.shine ? `c += texture2D(flare, at).rgb;
+      c += texture2D(flare, at).rgb;
       // Very bright dots fade to white softly. Everything else keeps its colour.
       float peak = max(c.r, max(c.g, c.b));
       if (peak > 0.7) {
         float fit = 1.0 - 0.09 / (peak - 0.4);
         c = mix(vec3(fit), c * fit / peak, 1.0 / (0.12 * (peak - fit) + 1.0));
-      }` : ''}
+      }
       // A photo's touch: richer colour, tinted light and shade, soft dark corners, deep darks.
       float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = max(mix(vec3(light), c, ${mood.rich.toFixed(2)}), 0.0) * mix(${vec(mood.low)}, ${vec(mood.high)}, smoothstep(0.0, 0.5, light));
@@ -477,12 +499,10 @@ export class Lens {
     this.draw(this.smear, this.soft)
     this.draw(this.settle, this.even)
     this.draw(this.shine, this.glow)
-    if (mood.halo) {
-      this.shared.view.value = camera.matrixWorldInverse
-      this.shared.lens.value = camera.projectionMatrix
-      this.renderer.setRenderTarget(this.flare)
-      this.renderer.render(this.lampScene, this.camera)
-    }
+    this.shared.view.value = camera.matrixWorldInverse
+    this.shared.lens.value = camera.projectionMatrix
+    this.renderer.setRenderTarget(this.flare)
+    this.renderer.render(this.lampScene, this.camera)
     this.draw(this.finish, null)
   }
 }

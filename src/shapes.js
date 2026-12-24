@@ -1,8 +1,11 @@
 // Low-poly kit. Everything in town is made from these few shapes.
 // A shape is plain numbers: p = points, n = normals, i = triangles.
-import { BufferAttribute, BufferGeometry, Color, Euler, Matrix3, Matrix4, Quaternion, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from 'three'
 
 const TAU = Math.PI * 2
+// Phones show the city smaller and draw it with less power, so round things get fewer sides there.
+export const phone = !!globalThis.screen && Math.min(screen.width, screen.height) < 600
+const few = (n) => (phone && n > 8 ? Math.max(8, Math.round(n * 0.62)) : n)
 
 // Same numbers on every visit, so the town never changes between loads.
 export function random(seed) {
@@ -67,14 +70,38 @@ export function prism(points, depth, b = 0.05) {
   return s
 }
 
+// The toy block: every edge and corner is part of a ball with radius b. The rounder it is, the more steps it gets. With b = 0 it stays sharp.
 export function box(w, h, d, b = 0.05) {
-  b = Math.min(b, w * 0.45, h * 0.45, d * 0.45)
-  return prism([[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]], d, b)
+  b = Math.min(b, w / 2, h / 2, d / 2)
+  if (!b) return prism([[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]], d, 0)
+  const s = shape()
+  const seg = Math.max(1, (b > 0.2 ? 4 : b > 0.11 ? 3 : b > 0.055 ? 2 : 1) - phone)
+  const n = 4 * (seg + 1), rows = []
+  for (const up of [-1, 1])
+    for (let k = 0; k <= seg; k++) {
+      const t = ((up < 0 ? k / seg - 1 : k / seg) * TAU) / 4
+      rows.push(Array.from({ length: n }, (_, i) => {
+        const corner = Math.floor(i / (seg + 1)), a = ((corner + (i % (seg + 1)) / seg) * TAU) / 4
+        const [x, y, z] = [Math.cos(a) * Math.cos(t), Math.sin(t), Math.sin(a) * Math.cos(t)]
+        return s.put((corner % 3 ? -1 : 1) * (w / 2 - b) + x * b, h / 2 + up * (h / 2 - b) + y * b, (corner < 2 ? 1 : -1) * (d / 2 - b) + z * b, x, y, z)
+      }))
+    }
+  for (let k = 0; k < rows.length - 1; k++)
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, curve = i % (seg + 1) !== seg
+      // At the very bottom and top the points of a corner fall together.
+      if (curve && k === 0) s.tri(rows[0][i], rows[1][i], rows[1][j])
+      else if (curve && k === rows.length - 2) s.tri(rows[k][i], rows[k][j], rows[k + 1][i])
+      else s.quad(rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i])
+    }
+  for (const row of [rows[0], rows.at(-1)]) s.quad(...[0, 1, 2, 3].map((k) => row[k * (seg + 1)]))
+  return s
 }
 
-// Round post, cone or disc: r0 at the bottom, r1 at the top.
+// Round post, cone or disc: r0 at the bottom, r1 at the top, with rims as round as b.
 export function cyl(r0, r1, h, seg = 16, b = 0.04) {
   const s = shape()
+  seg = few(seg)
   b = Math.min(b, h * 0.45)
   const slope = (r0 - r1) / h
   const l = Math.hypot(1, slope)
@@ -83,18 +110,21 @@ export function cyl(r0, r1, h, seg = 16, b = 0.04) {
       const a = (i / seg) * TAU
       return s.put(Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(a) * out, up, Math.sin(a) * out)
     })
+  const soft = b > 0.05, k = Math.SQRT1_2
   const rows = [
     ring(Math.max(r0 - b, 0), 0, 0, -1),
+    ...(soft ? [ring(Math.max(r0 - b * (1 - k), 0), b * (1 - k), k, -k)] : []),
     ring(r0, b, 1 / l, slope / l),
     ring(r1, h - b, 1 / l, slope / l),
+    ...(soft ? [ring(Math.max(r1 - b * (1 - k), 0), h - b * (1 - k), k, k)] : []),
     ring(Math.max(r1 - b, 0), h, 0, 1),
   ]
-  const ends = [s.put(0, 0, 0, 0, -1, 0), s.put(0, h, 0, 0, 1, 0)]
+  const ends = [s.put(0, 0, 0, 0, -1, 0), s.put(0, h, 0, 0, 1, 0)], last = rows.length - 1
   for (let i = 0; i < seg; i++) {
     const j = (i + 1) % seg
-    for (let r = 0; r < 3; r++) s.quad(rows[r][i], rows[r][j], rows[r + 1][j], rows[r + 1][i])
+    for (let r = 0; r < last; r++) s.quad(rows[r][i], rows[r][j], rows[r + 1][j], rows[r + 1][i])
     s.tri(ends[0], rows[0][i], rows[0][j])
-    s.tri(ends[1], rows[3][i], rows[3][j])
+    s.tri(ends[1], rows[last][i], rows[last][j])
   }
   return s
 }
@@ -102,6 +132,7 @@ export function cyl(r0, r1, h, seg = 16, b = 0.04) {
 // A round shape from its outline: [radius, height] from the bottom up. Vases, lanterns, bells and small people.
 export function lathe(outline, seg = 8) {
   const s = shape()
+  seg = few(seg)
   const last = outline.length - 1
   const rows = outline.map(([r, y], k) => {
     const [a, b] = [outline[Math.max(k - 1, 0)], outline[Math.min(k + 1, last)]]
@@ -135,6 +166,7 @@ export function sheet(rows) {
 // Ball around the origin. `grow(x, y, z)` can push each point in or out for lumpy things.
 export function ball(rx, ry = rx, rz = rx, seg = 14, grow) {
   const s = shape()
+  seg = few(seg)
   const rows = Math.max(4, Math.round(seg / 2))
   const put = (x, y, z) => {
     const g = grow ? grow(x, y, z) : 1
@@ -162,7 +194,7 @@ export function ball(rx, ry = rx, rz = rx, seg = 14, grow) {
 }
 
 // Rebuilds normals from the triangles, for shapes whose points were moved.
-export function smooth(s) {
+function smooth(s) {
   const n = new Float64Array(s.p.length)
   const a = new Vector3(), b = new Vector3(), c = new Vector3()
   for (let t = 0; t < s.i.length; t += 3) {
@@ -187,6 +219,7 @@ export function smooth(s) {
 // Flat-lying ring. `arc` below a full turn leaves it open.
 export function ring(R, r, seg = 28, sides = 8, arc = TAU) {
   const s = shape()
+  seg = few(seg)
   const full = arc >= TAU
   const count = full ? seg : seg + 1
   const rows = Array.from({ length: count }, (_, i) => {
@@ -318,11 +351,18 @@ const letters = {
   W: [1.35, [[0, 1.4], [0.34, 0], [0.675, 1], [1.01, 0], [1.35, 1.4]]],
   Y: [0.95, [[0, 1.4], [0.475, 0.7], [0.95, 1.4]], [[0.475, 0.7], [0.475, 0]]],
   Z: [0.85, [[0, 1.4], [0.85, 1.4], [0, 0], [0.85, 0]]],
+  0: [0.85, arc(0.42, 0.7, 0.42, 0.7, 0, 360, 14)],
+  1: [0.4, [[0, 1.1], [0.35, 1.4], [0.35, 0]]],
+  2: [0.8, [...arc(0.4, 1.02, 0.4, 0.38, 165, -20), [0, 0], [0.82, 0]]],
+  3: [0.8, [...arc(0.38, 1.05, 0.36, 0.35, 150, -90), ...arc(0.38, 0.35, 0.42, 0.35, 90, -150)]],
+  6: [0.8, [[0.66, 1.4], [0.1, 0.62], ...arc(0.4, 0.4, 0.4, 0.4, 150, 510, 12)]],
+  7: [0.8, [[0, 1.4], [0.8, 1.4], [0.28, 0]]],
+  8: [0.8, arc(0.4, 1.05, 0.35, 0.35, -90, 270, 12), arc(0.4, 0.35, 0.4, 0.35, 90, 450, 12)],
 }
 
-const M = new Matrix4(), N3 = new Matrix3(), Q = new Quaternion(), Spin = new Quaternion(), E = new Euler()
-const Up = new Vector3(0, 1, 0), One = new Vector3(1, 1, 1)
-const P = new Vector3(), A = new Vector3(), B = new Vector3(), C = new Vector3()
+const M = new Matrix4(), T = new Matrix4(), Q = new Quaternion(), Spin = new Quaternion(), E = new Euler()
+const Up = new Vector3(0, 1, 0), One = new Vector3(1, 1, 1), P = new Vector3()
+const foot = new Color(), top = new Color()
 
 // Collects many coloured shapes into one mesh. The colour's fourth number is how rough the surface is.
 export class Parts {
@@ -331,44 +371,50 @@ export class Parts {
   c = []
   i = []
   m = new Matrix4()
+  items = [] // furniture that is shared between rooms, see furniture.js
 
-  // Everything added inside `fn` sits relative to this spot.
-  at([x, y, z], turn, fn) {
+  // Everything added inside `fn` sits relative to this spot, `size` times as big.
+  at([x, y, z], turn, fn, size = 1) {
     const old = this.m
-    this.m = old.clone().multiply(M.makeRotationY(turn).setPosition(x, y, z))
+    this.m = old.clone().multiply(M.makeRotationY(turn).scale(P.setScalar(size)).setPosition(x, y, z))
     fn()
     this.m = old
   }
 
   // rot turns the shape, then turn spins it around y. rough says what the surface is made of (see paint in look.js).
-  // low darkens its foot and tip is the colour it fades to at the top.
-  add(s, [x, y, z], color, { rot = [0, 0, 0], turn = 0, rough = 0.6, low = 1, tip = color } = {}) {
-    Q.setFromEuler(E.set(...rot)).premultiply(Spin.setFromAxisAngle(Up, turn))
-    const m = new Matrix4().compose(P.set(x, y, z), Q, One).premultiply(this.m)
-    N3.getNormalMatrix(m)
-    const base = this.p.length / 3
-    const foot = new Color(color).multiplyScalar(low)
-    const top = new Color(tip)
+  // low darkens its foot and tip is the colour it fades to at the top. tint: each copy of the mesh gives this part its own colour.
+  add(s, [x, y, z], color, { rot, turn = 0, rough = 0.55, low = 1, tip = color, tint = false } = {}) {
+    Q.setFromEuler(rot ? E.set(...rot) : E.set(0, 0, 0))
+    if (turn) Q.premultiply(Spin.setFromAxisAngle(Up, turn))
+    const e = T.compose(P.set(x, y, z), Q, One).premultiply(this.m).elements
+    const big = Math.hypot(e[0], e[1], e[2])
+    const { p, n, c, i } = this, from = p.length, base = from / 3, kind = tint ? -rough : rough
+    foot.set(color).multiplyScalar(low)
+    top.set(tip)
     let min = Infinity, max = -Infinity
     for (let v = 1; v < s.p.length; v += 3) (min = Math.min(min, s.p[v])), (max = Math.max(max, s.p[v]))
     for (let v = 0; v < s.p.length; v += 3) {
-      A.fromArray(s.p, v).applyMatrix4(m)
-      B.fromArray(s.n, v).applyMatrix3(N3).normalize()
-      const k = (s.p[v + 1] - min) / (max - min || 1)
-      this.p.push(A.x, A.y, A.z)
-      this.n.push(B.x, B.y, B.z)
-      this.c.push(foot.r + (top.r - foot.r) * k, foot.g + (top.g - foot.g) * k, foot.b + (top.b - foot.b) * k, rough)
+      const [a, b, d, u, w, o] = [s.p[v], s.p[v + 1], s.p[v + 2], s.n[v] / big, s.n[v + 1] / big, s.n[v + 2] / big]
+      const k = (b - min) / (max - min || 1)
+      p.push(e[0] * a + e[4] * b + e[8] * d + e[12], e[1] * a + e[5] * b + e[9] * d + e[13], e[2] * a + e[6] * b + e[10] * d + e[14])
+      n.push(e[0] * u + e[4] * w + e[8] * o, e[1] * u + e[5] * w + e[9] * o, e[2] * u + e[6] * w + e[10] * o)
+      c.push(foot.r + (top.r - foot.r) * k, foot.g + (top.g - foot.g) * k, foot.b + (top.b - foot.b) * k, kind)
     }
     for (let t = 0; t < s.i.length; t += 3) {
-      const [i, j, k] = [s.i[t] + base, s.i[t + 1] + base, s.i[t + 2] + base]
-      A.fromArray(this.p, i * 3)
-      B.fromArray(this.p, j * 3).sub(A)
-      C.fromArray(this.p, k * 3).sub(A)
-      B.cross(C)
-      A.fromArray(this.n, i * 3).add(C.fromArray(this.n, j * 3)).add(C.fromArray(this.n, k * 3))
-      if (B.dot(A) < 0) this.i.push(i, k, j)
-      else this.i.push(i, j, k)
+      const [q, r, l] = [(s.i[t] + base) * 3, (s.i[t + 1] + base) * 3, (s.i[t + 2] + base) * 3]
+      const [ax, ay, az] = [p[r] - p[q], p[r + 1] - p[q + 1], p[r + 2] - p[q + 2]], [bx, by, bz] = [p[l] - p[q], p[l + 1] - p[q + 1], p[l + 2] - p[q + 2]]
+      // Turned so that it faces the way its normals point.
+      const out = (ay * bz - az * by) * (n[q] + n[r] + n[l]) + (az * bx - ax * bz) * (n[q + 1] + n[r + 1] + n[l + 1]) + (ax * by - ay * bx) * (n[q + 2] + n[r + 2] + n[l + 2])
+      if (out < 0) i.push(q / 3, l / 3, r / 3)
+      else i.push(q / 3, r / 3, l / 3)
     }
+    return this
+  }
+
+  // A piece of furniture from the shared stock.
+  put(kind, [x, y, z], { turn = 0, tone = '#ffffff', size = 1 } = {}) {
+    const spot = this.m.clone().multiply(M.makeRotationY(turn).scale(P.setScalar(size)).setPosition(x, y, z))
+    this.items.push({ kind, spot, tone: new Color(tone) })
     return this
   }
 

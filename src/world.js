@@ -15,12 +15,12 @@ const rows = [[-21, -11.35], [-8.35, 2.35], [5.35, 16.05]]
 export const blocks = rows.flatMap((r) => columns.map((c) => [...c, ...r]))
 export const edges = [[28.75, 30, -21, 19.05], [-30, 11.5, 19.05, 21], [16.5, 30, 19.05, 21]]
 
-// The prototypes turn one stretch of the middle street and the yard behind it into a market without cars: [west, east, north, south].
-export const plan = { market: null }
-export const inMarket = (x, z, more = 0) => plan.market && x > plan.market[0] - more && x < plan.market[1] + more && z > plan.market[2] - more && z < plan.market[3] + more
+// One stretch of the middle street, with the yard behind it, is a market without cars: [west, east, north, south].
+export const market = [-14.3, -0.7, -8.4, 9]
+export const inMarket = (x, z) => x > market[0] && x < market[1] && z > market[2] && z < market[3]
 
 // Raised floors and stairs: each says how high the ground is at x, z, or nothing.
-export const decks = []
+export const decks = [(x, z) => (x > -14.2 && x < -0.8 && z > 1.7 && z < 8.95 ? 0.015 : undefined)]
 
 // Roads lie a little lower than the sidewalks.
 export function floorAt(x, z) {
@@ -33,7 +33,7 @@ export function floorAt(x, z) {
 }
 
 // Things you cannot walk through: boxes {x, z, w, d} and discs {x, z, r}.
-export const solids = []
+const solids = []
 export const block = (x, z, w, d) => solids.push({ x, z, w: w / 2, d: d / 2 })
 export const disc = (x, z, r) => solids.push({ x, z, r })
 
@@ -49,7 +49,7 @@ const toWater = (x) => Math.abs(x - river.x) - river.half
 const bridge = (z, r) => streets.across.find((c) => Math.abs(z - c) < lane + walk - 0.2 - r)
 
 // Moves a walker of radius r out of anything solid, so it slides along walls.
-export const body = 0.34
+export const body = 0.29
 const rim = 0.5
 export function slide(p, r = body) {
   for (let pass = 0; pass < 3; pass++)
@@ -93,6 +93,9 @@ const spot = (i) => ({ x: ((i % cols) + 0.5) * cell - half.x, z: (Math.floor(i /
 const index = (x, z) =>
   Math.max(0, Math.min(lines - 1, Math.floor((z + half.z) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((x + half.x) / cell)))
 let free
+// What a step on each spot costs. Ways keep to the sidewalks and cross a road straight, out of the lanes of the cars.
+const onRoad = (x, z) => !inMarket(x, z) && (streets.across.some((c) => Math.abs(z - c) < lane) || (z < 19 && streets.down.some((c) => Math.abs(x - c) < lane)))
+const toll = Float32Array.from({ length: cols * lines }, (_, i) => (onRoad(spot(i).x, spot(i).z) ? 3 : 1))
 // home: a spot on the street. Only spots you can reach from there count as free, not corners closed off by trees.
 export function survey(home) {
   free = Uint8Array.from({ length: cols * lines }, (_, i) => {
@@ -116,10 +119,16 @@ export function survey(home) {
   free = reached
 }
 
-const clear = (a, b) => {
-  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2)
-  for (let i = 1; i < n; i++) if (!free[index(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)]) return false
-  return true
+// What it costs to walk straight from a to b: endless if something stands in the way.
+const fare = (a, b) => {
+  const long = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(long / 0.2)
+  let sum = 0
+  for (let i = 1; i < n; i++) {
+    const j = index(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)
+    if (!free[j]) return Infinity
+    sum += toll[j]
+  }
+  return (sum * long) / cell / Math.max(n - 1, 1)
 }
 
 const nearestFree = (p) => {
@@ -142,7 +151,7 @@ export function route(from, to) {
   const next = new Int32Array(cols * lines).fill(-1)
   const lanes = [[goal]]
   cost[goal] = 0
-  for (let lane = 0; lane < lanes.length && cost[start] === Infinity; lane++)
+  for (let lane = 0; lane < lanes.length && lane <= cost[start] * 2; lane++)
     for (const i of lanes[lane] ?? []) {
       if (Math.floor(cost[i] * 2) < lane) continue
       const x = i % cols
@@ -151,7 +160,7 @@ export function route(from, to) {
           const j = i + dz * cols + dx
           if ((!dx && !dz) || x + dx < 0 || x + dx >= cols || !free[j]) continue
           if (dx && dz && (!free[i + dx] || !free[i + dz * cols])) continue
-          const c = cost[i] + (dx && dz ? 1.414 : 1)
+          const c = cost[i] + (dx && dz ? 1.414 : 1) * toll[j]
           if (c >= cost[j]) continue
           cost[j] = c
           next[j] = i
@@ -160,13 +169,14 @@ export function route(from, to) {
     }
   if (cost[start] === Infinity) return []
   const steps = []
-  for (let i = start; i !== -1; i = next[i]) steps.push(spot(i))
-  if (goalFree) steps[steps.length - 1] = { x: to.x, z: to.z }
+  for (let i = start; i !== -1; i = next[i]) steps.push({ ...spot(i), left: cost[i] })
+  if (goalFree) Object.assign(steps.at(-1), { x: to.x, z: to.z })
+  // Cuts corners where that costs no more.
   const way = []
-  let at = { x: from.x, z: from.z }
+  let at = { x: from.x, z: from.z, left: cost[start] }
   for (let i = 0; i < steps.length; ) {
     let k = steps.length - 1
-    while (k > i && !clear(at, steps[k])) k--
+    while (k > i && fare(at, steps[k]) > at.left - steps[k].left + 1) k--
     way.push((at = steps[k]))
     i = k + 1
   }

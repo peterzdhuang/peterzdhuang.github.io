@@ -1,173 +1,133 @@
-// The market street between the home and the row houses: paving, stalls, a food truck, tables, light strings, and all the people.
-import { cafe } from './cafe.js'
-import { home } from './home.js'
-import { cream, darkWood, glow, gold, lantern, leaf, parasol, plant, pole, post, solid, spotOf, stall, wire, wood } from './kit.js'
-import { lamp } from './lamps.js'
-import { facing, pick, r, track } from './people.js'
-import { toSolid } from './world.js'
+// The market street between the home and the badminton hall: paving, stalls, a food truck, tables and strings of light.
+import { Mesh } from 'three'
+import { awning, cream, darkWood, fresh, glow, gold, ink, lampAt, leaf, parasol, plant, pole, post, red, solid, stall, wire, wood } from './kit.js'
+import { paint } from './look.js'
+import { Parts } from './shapes.js'
 
 const PI = Math.PI
+// Every stall looks towards the camera: x, z, what it sells, its two colours, how wide it is.
+export const stalls = [
+  [-8.7, 1.5, 'flowers', ['#5fa872', cream], 1.7],
+  [-2.15, 1.5, 'lights', ['#d8503f', '#f7cf72'], 1.8],
+  [-10.6, 5.05, 'buns', ['#3f86a8', cream], 1.9],
+  [-8.2, 5.05, 'fruit', ['#ee8f3a', cream], 1.9],
+  [-3.5, 5.05, 'toys', ['#8a6ac0', cream], 1.9],
+]
 
-export function market(p, { paving, strip, lanterns }) {
-  const seats = []
-  // Paving over the old road and the yard behind it.
-  p.slab([13.5, 0.14, 8.0, 0.5], [-7.5, -0.125, 5.75], paving, { rough: 0.9, b: 0.02 })
-  for (const z of [2.45, 4.75]) p.box([13.1, 0.012, 0.16], [-7.5, 0.012, z], strip, { b: 0, rough: 0.7 })
-  for (let i = 0; i < 16; i++) p.box([0.12, 0.012, 2.2], [-13.4 + i * 0.79, 0.011, 3.6], strip, { b: 0, rough: 0.7 })
-  for (const x of [-14.0, -1.0]) for (let i = 0; i < 4; i++) p.cyl([0.09, 0.08, 0.46], [x, 0, 2.35 + i * 1.0], '#4a4f55', { seg: 8 }), p.cyl([0.085, 0.085, 0.07], [x, 0.36, 2.35 + i * 1.0], cream, { seg: 8, b: 0 }), post(p, x, 2.35 + i * 1.0, 0.1)
-
-  // Stalls. All of them open towards the camera.
-  stall(p, -8.7, 1.5, 0, { sells: 'flowers', tones: ['#4f8a5a', cream], w: 1.7 })
-  stall(p, -2.15, 1.5, 0, { sells: 'lights', tones: ['#c8432f', '#e8b04a'], w: 1.8 })
-  stall(p, -10.6, 5.05, 0, { sells: 'buns', tones: ['#2f6f8a', cream] })
-  stall(p, -8.2, 5.05, 0, { sells: 'fruit', tones: ['#d98a2f', cream] })
-  stall(p, -3.5, 5.05, 0, { sells: 'books', tones: ['#7a4a86', cream] })
-  stall(p, -1.95, 6.9, PI / 2, { sells: 'pots', tones: ['#3f7f7a', cream], w: 1.7 })
-  // Steam baskets, crates and barrels around them.
-  for (const [x, z, t] of [[-9.35, 5.3, 0.3], [-9.3, 5.0, 0.1], [-2.35, 5.2, 0.5], [-1.0, 1.5, 0.2], [-7.55, 1.35, 0.4]]) {
-    p.box([0.42, 0.3, 0.36], [x, 0, z], '#a9713f', { b: 0.02, turn: t })
-    for (let k = 0; k < 5; k++) p.ball(0.08, [x + Math.cos(k * 1.3) * 0.1, 0.32, z + Math.sin(k * 1.3) * 0.09], ['#e0632c', '#7f9f3f', '#e8b437'][k % 3], { seg: 5 })
-    post(p, x, z, 0.22)
+function truck(p) {
+  const main = '#f2b83c'
+  for (const x of [-0.95, 0.85]) for (const s of [-1, 1]) {
+    p.cyl([0.27, 0.27, 0.2], [x, 0.27, s * 0.62 - 0.1], ink, { seg: 20, rot: [PI / 2, 0, 0], b: 0.07 })
+    p.cyl([0.14, 0.14, 0.05], [x, 0.27, s * 0.7 - (s < 0 ? 0.05 : 0)], cream, { seg: 16, rot: [PI / 2, 0, 0], b: 0.02 })
   }
-  for (const [x, z] of [[-11.8, 5.15], [-6.95, 5.35]]) p.cyl([0.2, 0.2, 0.5], [x, 0, z], wood, { seg: 10 }), p.cyl([0.21, 0.21, 0.05], [x, 0.36, z], '#4a4f55', { seg: 10, b: 0 }), post(p, x, z, 0.21)
-
-  // Food truck with its hatch open to the east.
-  p.at([-13.0, 0, 7.5], PI / 2, () => {
-    for (const x of [-0.95, 0.85]) for (const s of [-1, 1]) p.cyl([0.24, 0.24, 0.16], [x, 0.24, s * 0.62 - 0.08], '#22242a', { seg: 12, rot: [PI / 2, 0, 0] })
-    p.box([2.9, 1.25, 1.35], [-0.05, 0.26, 0], '#e9b23c', { b: 0.08 })
-    p.box([2.94, 0.3, 1.39], [-0.05, 0.26, 0], cream, { b: 0.05 })
-    p.box([0.5, 0.75, 1.2], [1.55, 0.26, 0], '#e9b23c', { b: 0.1 })
-    p.box([0.04, 0.36, 1.0], [1.44, 1.05, 0], '#27313d', { b: 0, rough: 0.05 })
-    p.box([1.5, 0.62, 0.05], [-0.35, 0.82, 0.68], '#ffdc9a', { b: 0, ...glow(0.9) })
-    p.box([1.6, 0.05, 0.3], [-0.35, 0.78, 0.82], '#d8d2c6', { b: 0.01 })
-    for (let i = 0; i < 6; i++) p.box([0.28, 0.03, 0.62], [-1.05 + i * 0.28, 1.6, 0.95], i % 2 ? cream : '#c8432f', { b: 0, rot: [0.3, 0, 0] })
-    for (let i = 0; i < 3; i++) p.cyl([0.05, 0.06, 0.12], [-0.8 + i * 0.4, 0.83, 0.84], [cream, '#c8432f', gold][i], { seg: 7, b: 0 })
-    p.cyl([0.14, 0.14, 0.2], [-0.9, 1.5, -0.2], '#b9b4aa', { seg: 9 })
-    p.box([0.7, 0.42, 0.05], [0.95, 0.85, 0.69], '#26302c', { b: 0.01 })
-    for (let i = 0; i < 3; i++) p.box([0.45 - (i % 2) * 0.12, 0.04, 0.02], [0.92, 1.14 - i * 0.11, 0.72], i ? cream : gold, { b: 0 })
-    const at = spotOf(p, -0.35, 1.35, 1.2)
-    lamp(at.x, at.y, at.z, { power: 1.25, reach: 3.2, size: 0.1 })
-    solid(p, 0, 0, 3.2, 1.5)
-  })
-
-  // Tables: in front of the cafe, and along the row houses.
-  for (const [x, z, tone, n, t] of [[-13.05, 1.45, '#c8432f', 3, 0.4], [-10.3, 8.4, '#e0952a', 4, 0.2], [-7.7, 8.7, '#c8432f', 3, 0.9], [-4.7, 8.5, '#2f7f8a', 4, 0.5]]) seats.push(...parasol(p, x, z, tone, { n, turn: t }))
-  // A long bench around a planter in the middle.
-  p.box([2.3, 0.34, 0.9], [-5.6, 0, 6.6], '#b9ac94', { b: 0.04 })
-  p.box([1.7, 0.12, 0.4], [-5.6, 0.34, 6.6], '#5b3d25', { b: 0, rough: 1 })
-  for (const x of [-0.6, -0.2, 0.2, 0.6]) p.ball([0.26, 0.24, 0.22], [-5.6 + x, 0.52, 6.6], leaf, { seg: 8, tip: '#94ad52', rough: 1 })
-  solid(p, -5.6, 6.6, 2.3, 0.9)
-  for (const [x, s, w] of [[-6.4, 1, 0], [-5.9, 1, 0.1], [-4.9, 1, -0.1], [-6.0, -1, 0], [-5.0, -1, 0.2]]) seats.push([x, 6.6 + s * 0.36, (s > 0 ? 0 : PI) + w])
-
-  // Poles with strings of lights and lanterns, zigzag over the street.
-  const north = [-10.05, -6.95, -3.85, -0.95].map((x) => [x, 2.95, 2.35]), south = [-11.95, -8.95, -6.0, -2.9].map((x) => [x, 3.1, 7.35])
-  for (const [x, , z] of [...north, ...south]) pole(p, x, z, 2.95)
-  const zig = [south[0], north[0], south[1], north[1], south[2], north[2], south[3], north[3]]
-  for (let i = 0; i < zig.length - 1; i++) wire(p, zig[i], zig[i + 1], lanterns && i % 2 ? { kind: 'lantern', n: 5, tones: ['#e2341f', '#f0952a'], sag: 0.35 } : { n: 9 })
-  wire(p, north[0], [-13.9, 2.7, 0.6], { n: 7 })
-  wire(p, [-6.95, 2.95, 2.35], [-3.85, 2.95, 2.35], lanterns ? { kind: 'lantern', n: 5, tones: ['#e2341f'], sag: 0.3 } : { n: 7 })
-
-  // The big lamp of the street: a paper shuttlecock on a pole.
-  p.at([-5.6, 0, 6.6], 0, () => {
-    p.cyl([0.07, 0.05, 1.5], [0, 0.3, 0], darkWood, { seg: 8 })
-    p.ball([0.21, 0.19, 0.21], [0, 1.86, 0], cream, { seg: 12 })
-    p.cyl([0.2, 0.2, 0.08], [0, 1.92, 0], '#c8432f', { seg: 12, b: 0.01 })
-    p.lathe([[0.16, 2.0], [0.5, 2.72], [0, 2.74]], [0, 0, 0], '#ffc46a', { seg: 14, ...glow(0.9) })
-    for (let i = 0; i < 14; i++) p.at([0, 1.98, 0], (i / 14) * PI * 2, () => p.prism([[-0.045, 0], [0.045, 0], [0.12, 0.74], [0.08, 0.92], [0, 0.98], [-0.08, 0.92], [-0.12, 0.74]], 0.014, [0, 0, 0.18], '#ffe2b0', { rot: [0.44, 0, 0], b: 0, ...glow(0.5) }))
-    for (const [y, w] of [[2.24, 0.33], [2.5, 0.46]]) p.ring([w, 0.02], [0, y, 0], '#c8432f', { seg: 20, sides: 4 })
-  })
-  lamp(-5.6, 2.5, 6.6, { power: 1.3, reach: 4.2, size: 0.32 })
-
-  // Tall posts with three lanterns under each other, for the big night.
-  if (lanterns)
-    for (const [x, z] of [[-12.3, 2.25], [-1.35, 5.75], [-9.1, 6.35], [-4.0, 9.35], [-11.6, 9.0]]) {
-      pole(p, x, z, 3.3)
-      p.box([0.62, 0.05, 0.05], [x, 3.2, z], darkWood, { b: 0.01 })
-      for (const s of [-0.29, 0.29]) for (let k = 0; k < 3; k++) lantern(p, x + s, 2.92 - k * 0.46, z, { r: 0.2, tone: ['#e2341f', '#f0952a'][(k + (s > 0)) % 2], cord: 0.06, power: 0.2, reach: 3 })
+  p.box([2.9, 1.3, 1.4], [-0.05, 0.26, 0], main, { b: 0.2, rough: 0.35 })
+  p.box([2.96, 0.26, 1.46], [-0.05, 0.36, 0], cream, { b: 0.1, rough: 0.4 })
+  p.box([0.6, 0.78, 1.26], [1.5, 0.26, 0], main, { b: 0.18, rough: 0.35 })
+  p.box([0.05, 0.4, 1.0], [1.42, 1.02, 0], '#a8c8ee', { b: 0.02, rough: 0.1 })
+  for (const s of [-1, 1]) p.ball([0.05, 0.1, 0.1], [1.8, 0.6, s * 0.42], '#fff0c4', { seg: 12, ...glow(1.9) })
+  // The hatch: warm light, a counter, sauces and an awning.
+  p.box([1.62, 0.68, 0.05], [-0.35, 0.8, 0.69], '#ffdc9a', { b: 0, ...glow(0.8) })
+  for (const s of [-1, 1]) p.box([0.1, 0.78, 0.12], [-0.35 + s * 0.85, 0.75, 0.72], cream, { b: 0.04 })
+  p.box([1.9, 0.09, 0.42], [-0.35, 0.72, 0.86], wood, { b: 0.042 })
+  for (const [i, c] of ['#e2503f', '#f7cf52', '#6fb060'].entries()) p.cyl([0.045, 0.05, 0.13], [-0.95 + i * 0.13, 0.81, 0.9], c, { seg: 10, b: 0.02 }), p.cyl([0.022, 0.008, 0.06], [-0.95 + i * 0.13, 0.93, 0.9], cream, { seg: 7, b: 0 })
+  for (const x of [-0.2, 0.12]) fries(p, x, 0.81, 0.92, 0.42)
+  p.at([0, 0, 0], 0, () => awning(p, -0.35, 1.46, 0.7, 1.9, [red, cream], { deep: 0.62, drop: 0.26 }))
+  // The menu, and what this truck is about, big enough to see from the river.
+  p.box([0.62, 0.5, 0.05], [0.95, 0.8, 0.71], '#2f4038', { b: 0.02 })
+  for (let i = 0; i < 3; i++) p.box([0.42 - (i % 2) * 0.12, 0.045, 0.02], [0.93, 1.17 - i * 0.12, 0.74], i ? cream : gold, { b: 0 })
+  p.box([1.5, 0.1, 0.9], [-0.1, 1.54, 0], cream, { b: 0.045 })
+  fries(p, -0.35, 1.62, 0, 1.9)
+  p.cyl([0.13, 0.13, 0.26], [0.75, 1.54, -0.2], '#b9c0d0', { seg: 14, rough: 0.3 })
+  p.lathe([[0.2, 0], [0.2, 0.04], [0, 0.14]], [0.75, 1.82, -0.2], '#b9c0d0', { seg: 14, rough: 0.3 })
+  lampAt(p, -0.35, 1.35, 1.2, { power: 1.25, reach: 3.2, size: 0 })
+  solid(p, 0, 0, 3.3, 1.5)
+}
+// A paper box of fries, 0.7 tall times s.
+function fries(p, x, y, z, s) {
+  p.at([x, y, z], 0.3, () => {
+    p.lathe([[0, 0], [0.15, 0], [0.24, 0.34], [0.21, 0.34], [0, 0.26]], [0, 0, 0], red, { seg: 4, turn: PI / 4, rough: 0.6 })
+    p.ball([0.08, 0.08, 0.02], [0, 0.18, 0.148], cream, { seg: 12 })
+    for (let i = 0; i < 14; i++) {
+      const [a, b] = [((i % 5) - 2) * 0.058, (Math.floor(i / 5) - 1) * 0.075]
+      p.box([0.05, 0.36 + (i * 7) % 5 * 0.035, 0.05], [a, 0.2, b], i % 3 ? '#ffd55c' : '#f7c23c', { b: 0.012, rot: [b * 0.9, 0, -a * 1.1] })
     }
+  }, s)
+}
+
+// The big lamp of the street: a paper shuttlecock on a pole.
+function bigLamp(p) {
+  p.cyl([0.09, 0.06, 1.5], [0, 0.3, 0], darkWood, { seg: 12 })
+  p.lathe([[0, 0], [0.16, 0.02], [0.25, 0.14], [0.26, 0.26], [0.24, 0.3], [0, 0.3]], [0, 1.68, 0], '#fff6e6', { seg: 24 })
+  p.ring([0.245, 0.045], [0, 1.96, 0], red, { seg: 24, sides: 8 })
+  p.lathe([[0.17, 2.0], [0.36, 2.44], [0.5, 2.72], [0, 2.76]], [0, 0, 0], '#ffc46a', { seg: 22, ...glow(0.9) })
+  for (let i = 0; i < 14; i++) p.at([0, 1.98, 0], (i / 14) * PI * 2, () => p.prism([[-0.05, 0], [0.05, 0], [0.125, 0.74], [0.09, 0.92], [0, 0.99], [-0.09, 0.92], [-0.125, 0.74]], 0.03, [0, 0, 0.18], '#ffe8c0', { rot: [0.44, 0, 0], b: 0.012, ...glow(0.45) }))
+  for (const [y, w] of [[2.24, 0.34], [2.5, 0.47]]) p.ring([w, 0.028], [0, y, 0], red, { seg: 28, sides: 6 })
+  lampAt(p, 0, 2.5, 0, { power: 1.4, reach: 4.4, size: 0.32 })
+}
+
+function bike(p, x, z, turn, tone) {
+  p.at([x, 0, z], turn, () => {
+    for (const s of [-0.33, 0.33]) p.ring([0.2, 0.034], [s, 0.235, 0], ink, { seg: 20, sides: 7, rot: [PI / 2, 0, 0] }), p.ball(0.035, [s, 0.235, 0], gold, { seg: 7 })
+    for (const line of [[[-0.33, 0.235, 0], [-0.08, 0.26, 0], [0.24, 0.54, 0], [-0.14, 0.52, 0], [-0.33, 0.235, 0]], [[0.33, 0.235, 0], [0.22, 0.66, 0]], [[-0.08, 0.26, 0], [-0.17, 0.66, 0]]]) p.rod(line, 0.026, tone, { sides: 7, rough: 0.35 })
+    p.rod([[0.16, 0.68, -0.15], [0.22, 0.68, 0], [0.16, 0.68, 0.15]], 0.022, ink, { sides: 6 })
+    p.box([0.23, 0.07, 0.13], [-0.18, 0.65, 0], '#8a5a3e', { b: 0.032 })
+    p.lathe([[0, 0], [0.09, 0], [0.13, 0.17], [0.11, 0.17], [0, 0.04]], [0.4, 0.46, 0], '#d9a860', { seg: 12 })
+  })
+}
+
+// Draws the market and says where people can sit: [x, z, turn, how high].
+export function market(scene) {
+  const p = new Parts(), seats = []
+  p.slab([13.5, 0.14, 7.2, 0.5], [-7.5, -0.125, 5.35], '#c0aeb2', { rough: 0.9, b: 0.02 })
+  // Rows of small round stones, in two colours.
+  for (const z of [2.35, 4.5]) for (let i = 0; i < 26; i++) p.slab([0.44, 0.014, 0.2, 0.09], [-13.75 + i * 0.5, 0.01, z], i % 2 ? '#d8c6c0' : '#a8929c', { b: 0, rough: 0.7 })
+  for (const [x, n] of [[-14.0, 3], [-1.0, 4]]) for (let i = 0; i < n; i++) p.lathe([[0.11, 0], [0.1, 0.4], [0.07, 0.48], [0, 0.5]], [x, 0, 2.35 + i], '#5a628a', { seg: 14 }), p.ring([0.1, 0.022], [x, 0.36, 2.35 + i], cream, { seg: 14, sides: 6 }), post(p, x, 2.35 + i, 0.11)
+
+  for (const [x, z, sells, tones, w] of stalls) stall(p, x, z, 0, { sells, tones, w })
+  // Crates of fruit and barrels around them.
+  for (const [x, z, t] of [[-9.4, 5.4, 0.3], [-9.36, 4.75, 0.1], [-2.2, 5.25, 0.5], [-7.55, 1.3, 0.4]]) {
+    p.box([0.46, 0.09, 0.4], [x, 0.02, z], '#c08a52', { b: 0.03, turn: t }), p.box([0.46, 0.09, 0.4], [x, 0.15, z], '#d09a60', { b: 0.03, turn: t }), p.box([0.4, 0.25, 0.34], [x, 0, z], '#8a5a3a', { b: 0, turn: t })
+    for (let k = 0; k < 6; k++) p.ball(0.09, [x + Math.cos(k * 1.05) * 0.12 * (k ? 1 : 0), 0.29 + (k ? 0 : 0.06), z + Math.sin(k * 1.05) * 0.1 * (k ? 1 : 0)], ['#ee7a35', '#8fb84a', '#f0c040'][Math.floor(Math.abs(x)) % 3], { seg: 9 })
+    post(p, x, z, 0.24)
+  }
+  for (const [x, z] of [[-11.85, 5.2], [-6.95, 5.3]]) {
+    p.lathe([[0.17, 0], [0.22, 0.14], [0.23, 0.28], [0.22, 0.42], [0.18, 0.54], [0.15, 0.54], [0, 0.5]], [x, 0, z], wood, { seg: 18 })
+    for (const y of [0.1, 0.44]) p.ring([0.205, 0.022], [x, y, z], ink, { seg: 20, sides: 5 })
+    post(p, x, z, 0.23)
+  }
+
+  p.at([-13.0, 0, 7.2], PI / 2, () => truck(p))
+  for (const [x, z, tone, n, t] of [[-13.05, 1.45, '#4f9a88', 3, 0.4], [-10.45, 7.75, '#f0a03c', 3, 0.5], [-7.95, 7.8, '#e2604c', 3, 1.0], [-2.95, 7.5, '#4f86b8', 4, 0.5]]) seats.push(...parasol(p, x, z, tone, { n, turn: t }).map((s) => [...s, 0.38]))
+
+  // A long round bench with flowers in the middle, under the big lamp.
+  p.box([2.5, 0.3, 1.05], [-5.6, 0, 6.6], '#d8ccd8', { b: 0.12, rough: 0.8 })
+  p.box([2.6, 0.09, 1.15], [-5.6, 0.27, 6.6], '#c98d55', { b: 0.042 })
+  p.box([1.75, 0.14, 0.46], [-5.6, 0.34, 6.6], '#d8ccd8', { b: 0.055, rough: 0.8 })
+  for (const x of [-0.66, -0.3, 0.3, 0.66]) p.ball([0.23, 0.22, 0.21], [-5.6 + x, 0.56, 6.6], leaf, { seg: 14, tip: fresh, rough: 1 }), p.ball(0.055, [-5.6 + x + 0.1, 0.73, 6.7], x > 0 ? '#f49ab8' : '#f7cf52', { seg: 8 }), p.ball(0.055, [-5.6 + x - 0.1, 0.7, 6.72], '#fff1dc', { seg: 8 })
+  solid(p, -5.6, 6.6, 2.5, 1.0)
+  for (const [x, s] of [[-6.35, 1], [-5.95, 1], [-4.85, 1]]) seats.push([x, 6.6 + s * 0.4, 0, 0.36])
+  p.at([-5.6, 0, 6.6], 0, () => bigLamp(p))
+
+  // Poles with strings of lights, zigzag over the street.
+  const north = [-9.95, -6.95, -3.85, -1.2].map((x) => [x, 2.95, 2.4]), south = [-11.95, -9.2, -6.6, -4.3].map((x) => [x, 3.1, 7.9])
+  const zig = [south[0], north[0], south[1], north[1], south[2], north[2], south[3], north[3]]
+  for (const [x, y, z] of zig) pole(p, x, z, y - 0.05)
+  for (let i = 0; i < zig.length - 1; i++) wire(p, zig[i], zig[i + 1], { n: 8, tones: i % 2 ? ['#ffd58a'] : ['#ffd58a', '#ff9a6a', '#ffe9b8', '#ffb45a'] })
 
   // Boards, bikes and pots.
-  for (const [x, z, t] of [[-10.15, 1.15, 0.4], [-11.95, 7.05, 1.2], [-4.45, 5.5, 0.2]])
+  for (const [x, z, t] of [[-9.95, 1.55, 0.4], [-11.75, 5.95, 0.9], [-4.75, 5.35, 0.2]])
     p.at([x, 0, z], t, () => {
-      for (const s of [-1, 1]) p.box([0.42, 0.62, 0.03], [0, 0, s * 0.1], darkWood, { b: 0, rot: [-s * 0.16, 0, 0] })
-      for (let k = 0; k < 3; k++) p.box([0.26 - (k % 2) * 0.08, 0.035, 0.012], [0, 0.46 - k * 0.11, 0.075 + k * 0.018], k ? cream : gold, { b: 0 })
+      for (const s of [-1, 1]) p.box([0.46, 0.66, 0.05], [0, 0, s * 0.12], wood, { b: 0.02, rot: [-s * 0.18, 0, 0] })
+      p.box([0.36, 0.46, 0.012], [0, 0.12, 0.125], '#2f4038', { b: 0, rot: [-0.18, 0, 0] })
+      for (let k = 0; k < 3; k++) p.box([0.25 - (k % 2) * 0.08, 0.035, 0.012], [0, 0.48 - k * 0.11, 0.075 + k * 0.02], k ? cream : gold, { b: 0, rot: [-0.18, 0, 0] })
+      solid(p, 0, 0, 0.4, 0.3)
     })
-  const bike = (x, z, t, c) =>
-    p.at([x, 0, z], t, () => {
-      for (const s of [-0.33, 0.33]) p.ring([0.2, 0.022], [s, 0.22, 0], '#22242a', { seg: 14, sides: 4, rot: [PI / 2, 0, 0] })
-      for (const line of [[[-0.33, 0.22, 0], [-0.08, 0.25, 0], [0.24, 0.52, 0], [-0.14, 0.5, 0], [-0.33, 0.22, 0]], [[0.33, 0.22, 0], [0.22, 0.62, 0]], [[-0.08, 0.25, 0], [-0.17, 0.62, 0]]]) p.rod(line, 0.018, c, { sides: 4 })
-      p.rod([[0.2, 0.62, -0.14], [0.22, 0.64, 0], [0.2, 0.62, 0.14]], 0.016, '#22242a', { sides: 4 })
-      p.box([0.2, 0.04, 0.09], [-0.18, 0.62, 0], '#22242a', { b: 0.01 })
-      p.box([0.2, 0.15, 0.2], [0.34, 0.46, 0], '#b98b58', { b: 0 })
-    })
-  bike(-9.95, 0.75, 1.4, '#c8432f')
-  bike(-9.7, 0.75, 1.35, '#2f7f8a')
-  bike(-1.35, 8.9, 0.2, '#4f8a5a')
-  for (const [x, z, s] of [[-6.95, 1.95, 1.2], [-3.85, 1.95, 1.2], [-13.7, 5.6, 1.5], [-1.2, 9.2, 1.5], [-13.5, 9.3, 1.6], [-6.2, 9.3, 1.4]]) plant(p, x, 0, z, { size: s, pot: s > 1.3 ? '#8d8372' : '#b4552f' })
+  bike(p, -14.0, 1.0, 1.4, '#e2604c')
+  bike(p, -1.35, 8.35, 0.3, '#5fa884')
+  for (const [x, z, s, c] of [[-6.95, 1.9, 1.15, '#c8603a'], [-3.85, 1.9, 1.15, '#5f86a8'], [-1.15, 6.2, 1.35, '#e08a4a'], [-4.35, 8.55, 1.25, '#5fa884']]) plant(p, x, 0, z, { size: s, pot: c })
+
+  const mesh = new Mesh(p.geometry(), paint({ veil: 0.6 }))
+  mesh.castShadow = mesh.receiveShadow = true
+  scene.add(mesh)
   return seats
-}
-
-// Lines for people on the street. Small talk, and hints about where to go.
-const talk = {
-  home: ['Peter lives behind the red gate. Go on in, the roof does not mind.', 'Up the steps and through the yard. The tea is always warm.'],
-  market: [
-    'Try the buns. I came for one and stayed for five.',
-    'First time at the market? Follow the lanterns, you cannot get lost.',
-    'The big blue tower is Confluent. Somebody breaks things there on purpose.',
-    'See the crane? That is PCL. They build big things.',
-    'The library made of giant books is down the front street.',
-    'That mast on the brick roof is Audio Jev. Say one word and it guesses.',
-    'I only came to look at the lamps. That was an hour ago.',
-    'The watch shop is just across the road. Bring small screws.',
-    'My feet hurt. Best market in weeks.',
-    'See the big shuttlecock lamp? Somebody here really likes badminton.',
-  ],
-  sell: ['Fresh today! Well, freshly painted.', 'Everything here is handmade. Look closely, you can see the brush.', 'Take your time. I am glued down anyway.'],
-  cafe: ['One flat white for the person in the hoodie?'],
-}
-const greeter = { x: -5.2, z: 2.25, turn: 0.2, outfit: 'light', say: talk.home[0], cloth: '#c8432f' }
-
-// density: 1 is a full market. roof: the room under the cafe's roof.
-export function people(crowd, seats, { density, roof }) {
-  const some = (k = density) => r() < k
-  const stand = (x, z, turn, o = {}) => toSolid(x, z) > 0.2 && crowd.people.every((p) => Math.hypot(p.x - x, p.z - z) > 0.42) && crowd.add({ x, z, turn, say: pick(talk.market), ...o })
-  crowd.add(greeter)
-
-  // Sellers behind their stalls, and buyers in front.
-  for (const [x, z, t] of [[-8.7, 1.5, 0], [-2.15, 1.5, 0], [-10.6, 5.05, 0], [-8.2, 5.05, 0], [-3.5, 5.05, 0], [-1.95, 6.9, PI / 2]]) {
-    const [s, c] = [Math.sin(t), Math.cos(t)]
-    crowd.add({ x: x - s * 0.5, z: z - c * 0.5, turn: t, outfit: 'seller', say: pick(talk.sell), soft: true, talk: 0.5 })
-    for (const k of [-0.62, 0.02, 0.6]) if (some(0.35 + density * 0.6)) stand(x + s * (0.95 + r() * 0.2) + c * k, z + c * (0.95 + r() * 0.2) - s * k, t + PI + (r() - 0.5) * 0.5, { talk: r() < 0.4 ? 1 : 0, kid: r() < 0.15 })
-  }
-  crowd.add({ x: -12.95, z: 7.85, y: 0.3, turn: PI / 2, outfit: 'seller', say: 'One portion, extra crispy. Careful, the blur makes it look hotter.', soft: true })
-  for (const z of [7.3, 7.85, 8.35]) if (some()) stand(-11.55 + r() * 0.2, z, -PI / 2, {})
-
-  // Friends in small circles.
-  for (const [x, z, n] of [[-12.6, 3.3, 3], [-9.5, 3.55, 3], [-8.2, 2.7, 2], [-3.0, 3.1, 3], [-1.7, 4.2, 2], [-4.9, 3.9, 2], [-6.9, 6.35, 3], [-4.0, 7.0, 2], [-9.4, 7.3, 3], [-12.7, 5.0, 2], [-2.9, 8.9, 3], [-10.9, 2.3, 2]]) {
-    if (!some(density + 0.1)) continue
-    const a = r() * 6
-    for (let i = 0; i < n; i++) {
-      const b = a + (i / n) * PI * 2, spot = [x + Math.sin(b) * 0.42, z + Math.cos(b) * 0.42]
-      stand(...spot, facing(spot, [x, z]), { talk: i ? 0 : 1, kid: n > 2 && i === 2 && r() < 0.5, ...(n > 2 && i === 1 && r() < 0.4 ? { outfit: 'balloon' } : {}) })
-    }
-  }
-  // At the tables.
-  for (const [x, z, turn] of seats) if (some(0.25 + density * 0.6)) crowd.add({ x, z, turn, sit: 0.38, talk: r() < 0.35 ? 1 : 0, say: pick(talk.market) })
-  // Tea at home, and on the cafe's roof.
-  const X = home.x
-  for (const [x, z, t, s] of [[X - 0.15, -5.55, PI / 2, home.hall], [X + 2.15, -5.55, -PI / 2, home.hall], [X + 1.75, -1.05, PI / 2, home.yard], [X + 3.45, -1.05, -PI / 2, home.yard]])
-    crowd.add({ x, z, y: s, turn: t, sit: 0.39, talk: t > 0 ? 1 : 0, say: s === home.hall ? 'Tea? Sit down. The roof is only off so people can look in.' : 'The blossom never falls. It is glued on very well.', outfit: pick(['plain', 'bun', 'long']) })
-  crowd.add({ x: cafe.x - 0.35, z: -4.85, turn: 0, outfit: 'seller', say: talk.cafe[0], soft: true, y: 0.12 })
-  for (const [x, z, t] of [[1.45, -0.15, 0.3], [0.7, -0.1, -0.2], [0.2, -2.6, 1.8], [0.85, -2.3, -1.4], [1.5, -3.6, 1.5]]) crowd.add({ x: cafe.x + x, z, y: cafe.roof + 0.12, turn: t, soft: true, roof, talk: r() < 0.5 ? 1 : 0 })
-
-  // Strollers. They go around the stalls, up and down the street, and along the next blocks.
-  const loop = (points, n, o = {}) => {
-    const way = track(points)
-    for (let i = 0; i < n; i++) crowd.add({ track: way, gone: ((i + r() * 0.6) / n) * way.long, way: r() < 0.5 ? 1 : -1, say: pick(talk.market), ...o })
-  }
-  loop([[-13.5, 2.85], [-1.5, 2.85], [-1.5, 4.0], [-13.5, 4.0]], Math.round(16 * density))
-  loop([[-13.3, 3.9], [-6.0, 3.9], [-6.0, 5.9], [-11.9, 6.2], [-12.4, 5.9]], Math.round(8 * density))
-  loop([[-6.1, 3.7], [-1.4, 3.7], [-1.0, 5.9], [-3.4, 6.35], [-7.2, 7.5], [-7.2, 5.8]], Math.round(9 * density))
-  for (const [w, e, n, s] of [[3.0, 10.7, -7.5, 1.45], [-29, -18.2, -7.5, 1.45], [3.0, 10.7, 6.2, 15.2], [-13.4, -1.6, 10.2, 15.2], [-29, -18.2, 6.2, 15.2], [17.4, 24.9, -7.5, 1.45]])
-    loop([[w, n], [e, n], [e, s], [w, s]], Math.round(9 * density), { side: (r() - 0.5) * 0.4 })
 }

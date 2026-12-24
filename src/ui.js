@@ -55,5 +55,5 @@ export function open(place = near) {
 sign.addEventListener('click', () => open())
 
 const hint = $('hint')
-hint.textContent = touch ? 'Tap a spot to walk there' : 'Walk with WASD, the arrow keys, or a click'
+hint.textContent = `${touch ? 'Tap a spot to walk there' : 'Walk with WASD, the arrow keys, or a click'}. Every door opens.`
 export const hideHint = () => hint.classList.add('gone')
