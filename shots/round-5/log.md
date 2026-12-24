@@ -11,8 +11,12 @@ I judge each step myself, against the references in `docs/style/refs-v5/NOTES.md
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 | Round 4 as it was | 4 | 3 | 3 | 3 | 3 | 3 | 7 | 60 (245) | 218 kB | pass | - |
 | 1 | The bedroom, the play rug, toy materials | 8 | 4 | 3 | 3 | 5 | 4 | 7 | 60 (216) | 227 kB | pass | yes |
+| 2 | All 20 houses are real toys, warm light from the hall | 9 | 5 | 4 | 4 | 6 | 6 | 7 | 60 (224) | 227 kB | pass | yes |
 
 ## Notes
 
 **1.** The opening now reads as a bedroom at once: window with a moon, quilt, bear, toy chest, nightlight, wooden train, name blocks.
 Up close it is still the city of round 4. The houses, trees, lamps, cars and people do not look like toys yet.
+
+**2.** Every house is now something you could pick up: stacked blocks, cardboard boxes, a ring tower, real books, a shoe box, a coffee tin, a milk carton, letter blocks, a shape sorter.
+They read as toys in the opening and in every street. The market is still a cute game city, because trees, lamps, stalls, cars and people have not changed. The rooms have not changed either.

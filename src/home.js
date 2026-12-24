@@ -9,7 +9,15 @@ import { block, decks } from './world.js'
 const PI = Math.PI
 const X = -5.4, Y = 0.42, H = 0.56 // the middle, how high the yard lies, and the hall
 const TALL = 2.2
-const tile = '#8c98a4', slate = '#566270', stone = '#d3c6b4', plaster = '#f6e8cc', pillar = '#b83a28', door = '#a83626', teal = '#3a8a7c'
+// Shiny lacquer: a green roof, red walls and black wood, with golden lines.
+const tile = '#3cc094', slate = '#1c8462', stone = '#3a2230', plaster = '#f6e8cc', pillar = '#d83a26', door = '#c22f1f', teal = '#2f9f8a'
+
+// A golden frame painted on a wall at z = 0, w wide and h high.
+function lined(p, x, y, w, h) {
+  const line = { b: 0, rough: 0.25 }
+  for (const s of [-1, 1]) p.box([0.035, h, 0.02], [x + (s * w) / 2, y, 0], gold, line), p.box([w + 0.035, 0.035, 0.02], [x, y + (s > 0 ? h : 0), 0], gold, line)
+  for (const s of [-1, 1]) for (const e of [0, 1]) p.ball([0.07, 0.07, 0.025], [x + (s * (w - 0.3)) / 2, y + 0.15 + e * (h - 0.3), 0], gold, { seg: 8, rough: 0.25 })
+}
 
 // The stone steps up to the gate, the raised yard, and the hall one step above it.
 decks.push((x, z) => {
@@ -34,20 +42,20 @@ function sweptRoof(p, w, d, h, { y = 0, flare = 0.42, gap = 0.34, thick = 0.075 
     // Rows of round tiles run down each slope, and each one ends in a round button.
     const line = (spot, from) => {
       if (from > 0.93) return
-      p.rod(Array.from({ length: 6 }, (_, i) => spot(from + ((1.01 - from) * i) / 5)), thick, tile, { sides: 7, rough: 0.42 })
-      p.ball(thick * 1.3, spot(1.02), slate, { seg: 8, rough: 0.42 })
+      p.rod(Array.from({ length: 6 }, (_, i) => spot(from + ((1.01 - from) * i) / 5)), thick, tile, { sides: 7, rough: 0.2 })
+      p.ball(thick * 1.3, spot(1.02), slate, { seg: 8, rough: 0.2 })
     }
     for (let a = gap / 2; a < w; a += gap) for (const x of [-a, a]) line((t) => [x, top(x, t * d) + 0.02, s * t * d], Math.max(0, (a - flat) / d))
     for (let a = gap / 2; a < d; a += gap) for (const z of [-a, a]) line((t) => [s * (flat + t * d), top(flat + t * d, z) + 0.02, z], a / d)
     // The four corner ridges end in a small curl.
     for (const e of [-1, 1]) {
       const curl = [0, 0.25, 0.5, 0.75, 0.95, 1.05, 1.09].map((t) => [e * (flat + t * d), top(flat + Math.min(t, 1) * d, Math.min(t, 1) * d) + 0.08 + Math.max(0, t - 0.9) * 1.3, s * t * d])
-      p.rod(curl, thick * 1.5, slate, { sides: 9, rough: 0.42 })
+      p.rod(curl, thick * 1.5, gold, { sides: 9, rough: 0.2 })
       p.ball(thick * 1.9, curl.at(-1), gold, { seg: 10, rough: 0.35 })
     }
   }
-  p.box([flat * 2 + 0.36, 0.2 * (0.6 + thick * 6), 0.22], [0, y + h - 0.03, 0], slate, { b: 0.08, rough: 0.42 })
-  for (const s of [-1, 1]) p.rod([[0.02, 0.1], [0.2, 0.2], [0.27, 0.4], [0.16, 0.5], [0.08, 0.42]].map(([a, b]) => [s * (flat + a * (0.4 + thick * 9)), y + h + b * (0.4 + thick * 9), 0]), thick * 1.4, slate, { sides: 9, rough: 0.42 })
+  p.box([flat * 2 + 0.36, 0.2 * (0.6 + thick * 6), 0.22], [0, y + h - 0.03, 0], gold, { b: 0.08, rough: 0.2 })
+  for (const s of [-1, 1]) p.rod([[0.02, 0.1], [0.2, 0.2], [0.27, 0.4], [0.16, 0.5], [0.08, 0.42]].map(([a, b]) => [s * (flat + a * (0.4 + thick * 9)), y + h + b * (0.4 + thick * 9), 0]), thick * 1.4, gold, { sides: 9, rough: 0.2 })
 }
 
 // A little tile roof along the top of a wall, from one end to the other.
@@ -56,8 +64,8 @@ function coping(p, x0, z0, x1, z1, y) {
   p.at([(x0 + x1) / 2, y, (z0 + z1) / 2], Math.atan2(x1 - x0, z1 - z0), () => {
     p.prism([[-0.27, 0], [0.27, 0], [0, 0.21]], long, [0, 0, 0], slate, { b: 0.03 })
     const n = Math.round(long / 0.29)
-    for (let i = 0; i < n; i++) p.rod([[-0.28, 0.035, 0], [0, 0.235, 0], [0.28, 0.035, 0]].map(([a, b]) => [a, b, -long / 2 + ((i + 0.5) * long) / n]), 0.062, tile, { sides: 7, rough: 0.42 })
-    p.rod([[0, 0.27, -long / 2], [0, 0.27, long / 2]], 0.08, slate, { sides: 9, rough: 0.42 })
+    for (let i = 0; i < n; i++) p.rod([[-0.28, 0.035, 0], [0, 0.235, 0], [0.28, 0.035, 0]].map(([a, b]) => [a, b, -long / 2 + ((i + 0.5) * long) / n]), 0.062, tile, { sides: 7, rough: 0.2 })
+    p.rod([[0, 0.27, -long / 2], [0, 0.27, long / 2]], 0.08, slate, { sides: 9, rough: 0.2 })
   })
 }
 
@@ -100,15 +108,18 @@ function blossom(p, x, y, z) {
 // What stays when the roof is gone: floors, the far walls, low sills on your side, and everything in the rooms.
 function keep(p, k) {
   // Plinth, steps and yard.
-  p.box([8.7, Y, 8.77], [0, 0, -3.665], stone, { b: 0.09, low: 0.8, rough: 0.8 })
-  for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) p.box([0.86, 0.03, 0.74], [-3.68 + i * 0.92, Y - 0.012, -2.35 + j * 0.8], (i + j) % 2 ? '#e2d6c2' : '#d8cab4', { b: 0.014, rough: 0.8 })
-  for (let i = 0; i < 3; i++) p.box([2.9, 0.15, 0.34], [0, 0.27 - i * 0.14, 0.88 + i * 0.29], '#e4d9c6', { b: 0.05, rough: 0.8 })
-  for (const s of [-1, 1]) p.prism([[0.72, 0], [1.68, 0], [1.68, 0.1], [0.72, Y + 0.1]], 0.24, [s * 1.57, 0, 0], '#cbbda6', { rot: [0, -PI / 2, 0], b: 0.05, rough: 0.8 }), p.ball(0.14, [s * 1.57, 0.2, 1.6], '#e4d9c6', { seg: 14, rough: 0.8 })
+  p.box([8.7, Y, 8.77], [0, 0, -3.665], stone, { b: 0.09, rough: 0.2 })
+  p.box([8.74, 0.04, 8.81], [0, Y - 0.12, -3.665], gold, { b: 0.015, rough: 0.25 })
+  p.of('wood', () => {
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) p.box([0.86, 0.03, 0.74], [-3.68 + i * 0.92, Y - 0.012, -2.35 + j * 0.8], (i + j) % 2 ? '#eec48a' : '#c98d52', { b: 0.014, rough: 0.5 })
+  })
+  for (let i = 0; i < 3; i++) p.box([2.9, 0.15, 0.34], [0, 0.27 - i * 0.14, 0.88 + i * 0.29], pillar, { b: 0.05, rough: 0.22 })
+  for (const s of [-1, 1]) p.prism([[0.72, 0], [1.68, 0], [1.68, 0.1], [0.72, Y + 0.1]], 0.24, [s * 1.57, 0, 0], stone, { rot: [0, -PI / 2, 0], b: 0.05, rough: 0.2 }), p.ball(0.14, [s * 1.57, 0.2, 1.6], gold, { seg: 14, rough: 0.2 })
 
   // Yard walls. The two on your side are low, so you look over them.
   const yardWall = (x0, z0, x1, z1) => {
     const [w, d] = [Math.abs(x1 - x0) || 0.24, Math.abs(z1 - z0) || 0.24]
-    p.box([w, 1.1, d], [(x0 + x1) / 2, Y, (z0 + z1) / 2], red, { b: 0.04, rough: 0.7 })
+    p.box([w, 1.1, d], [(x0 + x1) / 2, Y, (z0 + z1) / 2], red, { b: 0.04, rough: 0.22 })
     p.box([w + 0.1, 0.2, d + 0.1], [(x0 + x1) / 2, Y, (z0 + z1) / 2], '#c2b49c', { b: 0.05, rough: 0.8 })
     coping(p, x0, z0, x1, z1, Y + 1.08)
     wall(p, (x0 + x1) / 2, (z0 + z1) / 2, w, d)
@@ -117,8 +128,10 @@ function keep(p, k) {
   yardWall(1.35, 0.45, 4.2, 0.45)
   yardWall(4.2, 0.56, 4.2, -2.8)
   yardWall(-4.2, 0.56, -4.2, -2.8)
+  p.at([4.33, Y, -1.1], PI / 2, () => { for (const x of [-0.72, 0.72]) lined(p, x, 0.3, 1.2, 0.62) })
   // A round window with a pattern in the front wall, on each side of the gate.
   for (const x of [-2.75, 2.75]) p.at([x, Y + 0.64, 0.58], 0, () => {
+    lined(p, 0, -0.38, 2.3, 0.72)
     p.cyl([0.3, 0.3, 0.03], [0, 0, -0.01], '#ffd58e', { seg: 28, rot: [PI / 2, 0, 0], b: 0, ...glow(0.7) })
     p.ring([0.31, 0.05], [0, 0, 0.02], cream, { seg: 28, sides: 8, rot: [PI / 2, 0, 0] })
     for (const a of [0, PI / 2, PI / 4, -PI / 4]) p.box([0.6, 0.035, 0.03], [Math.sin(a) * 0.0175, -Math.cos(a) * 0.0175, 0.025], darkWood, { b: 0, rot: [0, 0, a] })
@@ -153,7 +166,7 @@ function keep(p, k) {
   // The yard: blossom, a stone table, pots and two lanterns on posts.
   blossom(p, -2.85, Y, -0.95)
   p.lathe([[0.3, 0], [0.2, 0.08], [0.18, 0.34], [0.3, 0.42]], [2.6, Y, -1.05], '#c9bba4', { seg: 20, rough: 0.8 })
-  p.cyl([0.58, 0.58, 0.1], [2.6, Y + 0.4, -1.05], '#ddd0ba', { seg: 28, b: 0.048, rough: 0.7 })
+  p.cyl([0.58, 0.58, 0.1], [2.6, Y + 0.4, -1.05], '#ddd0ba', { seg: 28, b: 0.048, rough: 0.22 })
   teaSet(p, 2.6, Y + 0.5, -1.05)
   post(p, 2.6, -1.05, 0.5)
   for (const x of [1.72, 3.48]) p.lathe([[0.15, 0], [0.2, 0.1], [0.2, 0.28], [0.16, 0.38], [0, 0.39]], [x, Y, -1.05], '#6a9ab8', { seg: 18, rough: 0.35 }), p.ring([0.2, 0.016], [x, Y + 0.19, -1.05], cream, { seg: 20, sides: 5 })
@@ -161,7 +174,7 @@ function keep(p, k) {
     p.box([0.12, 1.25, 0.12], [s * 1.25, Y, -1.95], darkWood, { b: 0.04 })
     p.box([0.36, 0.36, 0.36], [s * 1.25, Y + 1.2, -1.95], '#ffd690', { b: 0.06, ...glow(1.7) })
     for (const a of [-1, 1]) for (const b of [-1, 1]) p.box([0.05, 0.38, 0.05], [s * 1.25 + a * 0.17, Y + 1.19, -1.95 + b * 0.17], darkWood, { b: 0.02 })
-    p.lathe([[0.34, 0], [0.34, 0.05], [0.12, 0.2], [0, 0.22]], [s * 1.25, Y + 1.56, -1.95], slate, { seg: 4, turn: PI / 4, rough: 0.42 })
+    p.lathe([[0.34, 0], [0.34, 0.05], [0.12, 0.2], [0, 0.22]], [s * 1.25, Y + 1.56, -1.95], slate, { seg: 4, turn: PI / 4, rough: 0.2 })
     p.ball(0.055, [s * 1.25, Y + 1.82, -1.95], gold, { seg: 9, rough: 0.35 })
     lampAt(p, s * 1.25, Y + 1.35, -1.95, { power: 1.1, reach: 3.6, size: 0.2 })
     post(p, s * 1.25, -1.95, 0.12)
@@ -290,7 +303,8 @@ function lid(p) {
   for (const x of [-3.98, -2.98, -2.12, -0.95, 0.95, 2.12, 2.98, 3.98]) p.box([0.16, TALL, 0.2], [x, H, -3.75], pillar, { b: 0.06, rough: 0.4 })
   p.box([8.3, 0.36, 0.2], [0, H + 1.86, -3.75], red, { b: 0.05 })
   // The side wall.
-  p.box([0.2, TALL, 4.2], [4.1, H, -5.8], red, { b: 0.05, rough: 0.7 })
+  p.box([0.2, TALL, 4.2], [4.1, H, -5.8], red, { b: 0.05, rough: 0.22 })
+  p.at([4.205, H, -5.8], PI / 2, () => { for (const x of [-1.74, 1.74]) lined(p, x, 0.42, 0.5, 1.5) })
   p.box([0.3, 0.26, 4.3], [4.1, H, -5.8], '#c2b49c', { b: 0.08, rough: 0.8 })
   for (const z of [-6.85, -5.1]) p.at([4.22, H + 0.85, z], PI / 2, () => (lattice(p, 0, 0, 0, 0.95, 0.85, { frame: darkWood, k: 0.95 }), p.box([1.2, 0.08, 0.24], [0, -0.16, 0.04], darkWood, { b: 0.035 })))
   // Painted beams under the eaves.

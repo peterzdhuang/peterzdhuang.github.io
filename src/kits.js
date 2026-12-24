@@ -1,9 +1,11 @@
 // The ordinary houses between the 11 places. Four kinds of rooms (flat, shop, cafe, office), each with small variations.
 // k says where things go: k.u(t) is t steps away from the far side wall, k.v(t) is t steps away from the back wall.
-import { band, bricks, doorway, faces, flat as flatRoof, gable, roofs, showcase, steps, storeys, TALL, FLOOR, win } from './facade.js'
+import { band, bare, brick, cuts, doorway, faces, FLOOR, gable, hole, knobs, painted, roofs, showcase, storeys, TALL, timber, tin, win } from './facade.js'
 import { bouquet, set, toy } from './furniture.js'
 import { awning, cream, fresh, glow, gold, ink, lampAt, leaf, plant, red, rug, roundRug, solid, steel, table, wood } from './kit.js'
 import { house } from './rooms.js'
+import { random } from './shapes.js'
+import { letterBlock, sew, star } from './things.js'
 
 const PI = Math.PI
 
@@ -260,27 +262,15 @@ const giants = {
       p.ball(0.05, [0, 0.78, 0.39], '#d8503f', { seg: 9 })
     })
   },
-  bowl(p, x, y, z) {
-    p.at([x, y, z], 0.5, () => {
-      p.lathe([[0, 0], [0.26, 0], [0.28, 0.07], [0.62, 0.42], [0.7, 0.62], [0.62, 0.62], [0.55, 0.5], [0, 0.5]], [0, 0, 0], '#d8503f', { seg: 26, rough: 0.35 })
-      p.ring([0.665, 0.035], [0, 0.6, 0], cream, { seg: 26, sides: 7 })
-      p.cyl([0.58, 0.6, 0.06], [0, 0.5, 0], '#e8a850', { seg: 24, b: 0.02 })
-      for (let i = 0; i < 7; i++) p.ring([0.16 + (i % 3) * 0.1, 0.035], [Math.cos(i) * 0.16, 0.57 + (i % 2) * 0.03, Math.sin(i) * 0.14], '#ffe6a0', { seg: 18, sides: 6 })
-      p.ball([0.17, 0.09, 0.14], [-0.24, 0.62, 0.22], '#fffaf0', { seg: 12 })
-      p.ball([0.08, 0.05, 0.07], [-0.24, 0.68, 0.23], '#f7a83c', { seg: 10 })
-      for (const e of [0, 0.16]) p.rod([[0.05 + e, 0.55, -0.1], [0.75 + e, 1.35, -0.5]], 0.035, '#5b3826', { sides: 8 })
-      for (const [a, b] of [[0.3, 0.2], [0.18, 0.34], [0.36, 0.02]]) p.ring([0.05, 0.018], [a, 0.63, b], fresh, { seg: 10, sides: 5 })
-    })
-  },
   cup(p, x, y, z) {
     p.at([x, y, z], 0.4, () => {
       p.cyl([0.72, 0.78, 0.09], [0, 0, 0], cream, { seg: 28, b: 0.04 })
-      p.lathe([[0, 0.08], [0.3, 0.08], [0.46, 0.2], [0.56, 0.5], [0.58, 0.84], [0.5, 0.84], [0.48, 0.74], [0, 0.74]], [0, 0, 0], '#4f8f80', { seg: 28, rough: 0.35 })
+      p.lathe([[0, 0.08], [0.3, 0.08], [0.46, 0.2], [0.56, 0.5], [0.58, 0.84], [0.5, 0.84], [0.48, 0.74], [0, 0.74]], [0, 0, 0], '#e2483f', { seg: 28, rough: 0.2 })
+      for (let i = 0; i < 9; i++) p.ball([0.07, 0.07, 0.03], [Math.sin(i * 0.7) * 0.555, 0.5 + (i % 2) * 0.12, Math.cos(i * 0.7) * 0.555], cream, { seg: 9, rot: [0, i * 0.7, 0] })
       p.ring([0.54, 0.045], [0, 0.83, 0], cream, { seg: 28, sides: 8 })
       p.cyl([0.49, 0.49, 0.03], [0, 0.72, 0], '#8a5a3a', { seg: 26, b: 0 })
       p.cyl([0.24, 0.24, 0.02], [0.06, 0.745, 0.05], '#f3dcb8', { seg: 20, b: 0 })
-      p.ring([0.24, 0.07], [0.68, 0.46, 0], '#4f8f80', { seg: 20, sides: 9, rot: [PI / 2, 0, 0] })
-      for (const [a, h] of [[-0.16, 0.5], [0.12, 0.62]]) p.rod([[a, 0.95, 0], [a + 0.1, 1.05 + h * 0.3, 0], [a - 0.06, 1.0 + h * 0.7, 0], [a + 0.05, 1.0 + h, 0]], 0.045, '#e8e6f4', { sides: 8 })
+      p.ring([0.24, 0.07], [0.68, 0.46, 0], '#e2483f', { seg: 20, sides: 9, rot: [PI / 2, 0, 0], rough: 0.2 })
     })
   },
 }
@@ -297,16 +287,148 @@ const petal = () => {
   return s
 }
 
+// ---- What toy the house is. Each draws the walls, the upper floors and the roof, and says how high something on the roof stands.
+const skins = {
+  // Plastic bricks, another colour for each floor, and a plate full of knobs on top.
+  bricks: (tones, more) => (p, o) => {
+    const { w, d, far, upper, floors, high, top, trim } = o
+    for (let f = 0; f <= floors; f++) p.box([w, f ? high : upper, d], [0, f ? upper + (f - 1) * high : 0, 0], tones[f % tones.length], brick)
+    storeys(p, w, d, far, upper, floors, { frame: trim })
+    knobs(p, w + 0.1, d + 0.1, top, tones[(floors + 1) % tones.length])
+    more?.(p, o)
+    return top + 0.17
+  },
+  // A tin for biscuits: round corners, rolled rims, and a lid that bulges.
+  tin: (p, { w, d, far, upper, top, wall, trim, accent }) => {
+    p.box([w, top, d], [0, 0, 0], wall, { b: 0.34, ...tin })
+    for (const [y, out, h, tone] of [[0, 0.06, 0.12, gold], [upper - 0.06, 0.03, 0.09, gold], [top - 0.34, 0.1, 0.12, gold]]) p.box([w + out * 2, h, d + out * 2], [0, y, 0], tone, { b: h * 0.45, ...tin })
+    p.box([w + 0.12, 0.62, d + 0.12], [0, top - 0.28, 0], accent, { b: 0.28, ...tin })
+    p.box([w - 0.7, 0.12, d - 0.7], [0, top + 0.28, 0], trim, { b: 0.06, ...tin })
+    faces(p, w, d, far, (long, front) => {
+      // Printed on: a window, dots, and flowers.
+      const n = front ? 3 : 4
+      for (let i = 0; i < n; i++) {
+        const x = -long / 2 + ((i + 0.5) * long) / n
+        hole(p, cuts.arch(0.52, 0.66), [x, upper + 0.08], { rim: accent, wide: 0.08, deep: 0.02, ...tin })
+        if (i) for (const h of [0.2, 0.42, 0.64]) p.cyl([0.05, 0.05, 0.012], [x - long / n / 2, upper + h, 0], i % 2 ? '#e2483f' : gold, { seg: 10, b: 0, rot: [PI / 2, 0, 0], ...tin })
+      }
+    })
+    return top + 0.4
+  },
+  // A paper box from the noodle shop, still open, with the noodles in it.
+  pail: (p, { w, d, top }) => {
+    const paper = { rough: 0.55, b: 0.02 }
+    p.box([w, top, d], [0, 0, 0], '#fbf4e8', paper)
+    p.box([w + 0.012, 0.3, d + 0.012], [0, 0.22, 0], '#e2483f', { ...paper, b: 0 })
+    for (const [x, z, wide, turn] of [[0, d / 2, w, 0], [0, -d / 2, w, PI], [w / 2, 0, d, PI / 2], [-w / 2, 0, d, -PI / 2]]) p.at([x, top - 0.02, z], turn, () => {
+      p.at([0, 0, 0], [0.42, 0, 0], () => {
+        p.prism([[-wide / 2, 0], [wide / 2, 0], [wide / 2 + 0.12, 0.8], [-wide / 2 - 0.12, 0.8]], 0.05, [0, 0, 0], '#fbf4e8', { b: 0, rough: 0.55 })
+        p.box([wide * 0.8, 0.07, 0.06], [0, 0.62, 0], '#e2483f', { b: 0 })
+      })
+    })
+    p.box([w - 0.05, 0.3, d - 0.05], [0, top, 0], '#f0b95a', { b: 0.12, rough: 0.5 })
+    const r = random(44)
+    for (let i = 0; i < 34; i++) p.ring([0.22 + r() * 0.34, 0.055], [(r() - 0.5) * (w - 0.9), top + 0.3 + r() * 0.2, (r() - 0.5) * (d - 0.9)], ['#ffe08a', '#ffd670', '#fff0b4'][i % 3], { seg: 15, sides: 5, rot: [(r() - 0.5) * 0.9, 0, (r() - 0.5) * 0.9], rough: 0.4 })
+    for (const [x, z] of [[-0.75, 0.75], [0.35, 1.0]]) p.ball([0.42, 0.2, 0.34], [x, top + 0.48, z], '#fffaf0', { seg: 14, rough: 0.4 }), p.ball([0.19, 0.1, 0.17], [x, top + 0.6, z + 0.02], '#ffa42e', { seg: 12, rough: 0.35 })
+    for (let i = 0; i < 9; i++) p.ring([0.1, 0.035], [(r() - 0.5) * 2, top + 0.58, (r() - 0.5) * 2.2], '#6cc04a', { seg: 10, sides: 5 })
+    for (const e of [0, 0.34]) p.rod([[-0.3 + e, top + 0.2, -0.5], [0.5 + e * 1.6, top + 3.2, -1.7]], 0.07, '#c8322a', { sides: 8, rough: 0.3 })
+    return top
+  },
+  // A wooden doll's house: painted boards, hearts, hinges on its side, and a roof that lifts off.
+  doll: (tones) => (p, { w, d, far, upper, floors, high, top, wall, trim }) => {
+    p.box([w, top, d], [0, 0, 0], wall, { b: 0.05, ...painted })
+    faces(p, w, d, far, (long) => { for (let y = 0.5; y < top - 0.1; y += 0.3) p.box([long - 0.12, 0.028, 0.012], [0, y, 0], '#4f86b4', { b: 0 }) })
+    for (const y of [0, upper - 0.09]) p.box([w + 0.16, y ? 0.16 : 0.3, d + 0.16], [0, y, 0], trim, { b: 0.05, ...painted })
+    storeys(p, w, d, far, upper, floors, { frame: trim, high })
+    gable(p, w, d, top, 1.35, tones, { wall, trim })
+    p.at([(-far * w) / 2, 0, 0], (-far * PI) / 2, () => {
+      for (const s of [-1, 1]) p.ball([0.11, 0.11, 0.05], [s * 0.085, top + 0.62, 0.02], tones[0], { seg: 12, rough: 0.3 })
+      p.prism([[-0.17, 0.58], [0, 0.36], [0.17, 0.58]], 0.08, [0, top, 0.02], tones[0], { b: 0.01, rough: 0.3 })
+      for (const y of [0.55, top - 0.5]) p.cyl([0.06, 0.06, 0.34], [-d / 2, y, 0.02], gold, { seg: 10, b: 0.02, ...tin }), p.box([0.3, 0.26, 0.03], [-d / 2 + 0.18, y + 0.04, 0], gold, { b: 0.01, ...tin })
+    })
+    roofs.chimney(p, far * w * 0.24, top + 1.0, -d * 0.2, '#e2483f')
+    return top
+  },
+  // A milk carton. The top folds to a ridge from side to side.
+  milk: (p, { w, d, far, upper, floors, top, wall, accent }) => {
+    const waxed = { rough: 0.32, b: 0.04 }, rise = 1.45, [x, z] = [w / 2, d / 2]
+    p.box([w, top, d], [0, 0, 0], wall, waxed)
+    p.box([w + 0.014, 0.95, d + 0.014], [0, 0, 0], accent, waxed)
+    faces(p, w, d, far, (long) => { for (let i = 0, n = 5; i < n; i++) p.cyl([long / n / 2 + 0.004, long / n / 2 + 0.004, 0.014], [-long / 2 + ((i + 0.5) * long) / n, 0.95, -0.007], i % 2 ? wall : accent, { seg: 22, b: 0, rot: [PI / 2, 0, 0], ...waxed }) })
+    storeys(p, w, d, far, upper, floors, { frame: accent })
+    const ends = [-1, 1].flatMap((s) => {
+      const [a, b, ridge, dent] = [[s * x, 0, -z], [s * x, 0, z], [s * x, rise, 0], [s * (x - 1.0), rise - 0.02, 0]]
+      return [[a, b, dent], [a, dent, ridge], [b, dent, ridge]]
+    })
+    p.folds([[[-x, 0, z], [x, 0, z], [x, rise, 0], [-x, rise, 0]], [[-x, 0, -z], [x, 0, -z], [x, rise, 0], [-x, rise, 0]], ...ends], [0, top, 0], wall, { thick: 0.05, rough: 0.32 })
+    p.box([w, 0.5, 0.12], [0, top + rise - 0.04, 0], accent, waxed)
+    for (let i = 0; i < 9; i++) p.box([0.03, 0.36, 0.13], [-x + 0.2 + (i * (w - 0.4)) / 8, top + rise + 0.03, 0], wall, { b: 0 })
+    const lean = Math.atan2(z, rise)
+    p.text('MILK', 0.72, [0.28, top + 0.3 * rise, z * 0.7 + 0.05], accent, { fat: 0.24, rot: [-lean, 0, 0] })
+    p.at([-x + 0.52, top + rise * 0.5, z * 0.5], [PI / 2 - lean, 0, 0], () => (p.cyl([0.36, 0.36, 0.1], [0, 0.02, 0], '#fbf4e8', { seg: 20, b: 0.02 }), p.cyl([0.3, 0.3, 0.34], [0, 0.1, 0], '#e2483f', { seg: 20, b: 0.05, rough: 0.25 })))
+    return top
+  },
+  // Soft felt, sewn together by hand.
+  felt: (p, { w, d, far, upper, floors, top, wall, trim, accent }) => {
+    const soft = { rough: 1, b: 0.22 }
+    p.box([w, top, d], [0, 0, 0], wall, soft)
+    faces(p, w, d, far, (long) => {
+      // Blanket stitch up both edges and under the roof.
+      for (const s of [-1, 1]) for (let y = 0.3; y < top - 0.4; y += 0.27) p.box([0.24, 0.045, 0.04], [s * (long / 2 - 0.2), y, 0.005], trim, { b: 0.015, rough: 1 }), p.box([0.045, 0.25, 0.04], [s * (long / 2 - 0.32), y, 0.005], trim, { b: 0.015, rough: 1 })
+      // A round flap for each piece of the roof.
+      const n = Math.round(long / 0.7)
+      for (let i = 0; i < n; i++) p.cyl([long / n / 2, long / n / 2, 0.12], [-long / 2 + ((i + 0.5) * long) / n, top - 0.08, 0.02], accent, { seg: 18, rot: [PI / 2, 0, 0], b: 0.04, rough: 1 })
+    })
+    storeys(p, w, d, far, upper, floors, { frame: trim, boxes: 1 })
+    p.box([w + 0.26, 0.34, d + 0.26], [0, top - 0.06, 0], accent, { rough: 1, b: 0.16 })
+    sew(p, [-w / 2, w / 2, -d / 2, d / 2], top + 0.275, { tone: trim, step: 0.4, gap: 0.16, round: 0.3 })
+    return top + 0.28
+  },
+  // Letter blocks, stacked by hand. Some have a window instead of a letter.
+  letters: (p, { w, d, top }) => {
+    const rows = 4, s = top / rows, n = 3, m = 4, r = random(17), tones = ['#e2483f', '#3f86d8', '#58b44f', '#f5862e', '#8a63dc'], words = 'BCDEFGHKLMNRSTUVWYZ'
+    p.box([w - 0.5, top - 0.1, d - 0.5], [0, 0, 0], '#6b4426', { b: 0 })
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) {
+      if (j < rows - 1 && i < n - 1 && k < m - 1) continue
+      const at = [(i - (n - 1) / 2) * s + (r() - 0.5) * 0.05, j * s, (k - (m - 1) / 2) * s - 0.06], tone = tones[Math.floor(r() * 5)], one = () => words[Math.floor(r() * words.length)]
+      p.at(at, (r() - 0.5) * 0.07, () => {
+        letterBlock(p, s - 0.015, j ? one() : '', tone, one())
+        if (j && r() < 0.4) for (const turn of [0, PI / 2]) p.at([0, 0, 0], turn, () => p.at([0, 0, s / 2 + 0.03], 0, () => win(p, 0, s * 0.26, s * 0.46, s * 0.5, { frame: tone, lit: true, sill: false })))
+      })
+    }
+    p.at([0.12, top, 0.95], 0.5, () => letterBlock(p, 1.05, 'A', '#e2483f', 'B'))
+    p.prism([[-1.3, 0], [1.3, 0], [0, 1.15]], 1.3, [-0.05, top, -0.85], '#58b44f', { b: 0.06, turn: PI / 2 - 0.12, ...painted })
+    p.cyl([0.5, 0.02, 1.1], [0.12, top + 1.05, 0.95], '#ffc62e', { seg: 24, b: 0.02, ...painted })
+    return top
+  },
+  // A box to sort shapes into: every hole has a block that fits.
+  sorter: (p, { w, d, far, upper, floors, high, top, accent }) => {
+    const tones = ['#e2483f', '#3f86d8', '#ffc62e', '#58b44f', '#8a63dc'], list = ['circle', 'square', 'triangle', 'hexagon'], frame = { deep: 0.06, wide: 0.1, ...painted }
+    p.box([w, top, d], [0, 0, 0], bare, { b: 0.08, ...timber })
+    for (let f = 0; f < floors; f++) {
+      band(p, w, d, upper + f * high - 0.06, tones[(f + 1) % 5], { h: 0.12, out: 0.03, ...painted })
+      faces(p, w, d, far, (long, front) => {
+        const n = front ? 3 : 5
+        for (let i = 0; i < n; i++) hole(p, cuts[list[(i + f + (front ? 1 : 0)) % 4]](0.32), [-long / 2 + ((i + 0.5) * long) / n, upper + f * high + 0.58], { rim: tones[(i * 2 + f) % 5], k: 0.7, ...frame })
+      })
+    }
+    p.box([w + 0.18, 0.2, d + 0.18], [0, top, 0], accent, { b: 0.07, ...painted })
+    // The blocks that belong to the holes, tipped out on the lid.
+    const y = top + 0.2, block = (kind, s, [x, h, z], tone, turn) => p.prism(cuts[kind](s), 0.8, [x, h, z], tone, { b: 0.05, turn, ...painted })
+    block('circle', 0.46, [-0.75, y + 0.46, 1.5], tones[0], 0.7), block('square', 0.5, [0.55, y + 0.43, 1.1], tones[1], 0.4), block('triangle', 0.55, [0.6, y + 1.3, 1.08], tones[2], 0.55), block('hexagon', 0.48, [-0.55, y + 0.42, -0.3], tones[3], 1.2)
+    for (const [i, tone] of [tones[4], tones[2]].entries()) p.folds(star(0.62), [0.45, y + 0.05 + i * 0.14, -1.3], tone, { thick: 0.13, rot: [-PI / 2, 0, i * 0.5], rough: 0.4 })
+    return y
+  },
+}
+
 // A house with a shop, cafe, flat or office below and `floors` of windows above it.
-function ordinary({ id, spot: [x, z], size: [w, d], floors, tones: [wall, trim, accent], roof, tiles, kit, v, sign, giant, east, door = 0.7, prop, style }) {
+function ordinary({ id, spot: [x, z], size: [w, d], floors, tones: [wall, trim, accent], skin, kit, v, sign, giant, east, door = 0.7, prop, style }) {
   const upper = FLOOR + TALL + 0.06, high = 1.12, top = upper + floors * high, side = Math.sign(door) // the end of the front that the door is on
   house({
     id, x, z, w, d, east, door, style,
     inside: (p, k) => kits[kit](p, k, v),
     outside(p, k) {
-      p.box([w, upper + floors * high, d], [0, 0, 0], wall, { b: 0.1, rough: 0.7 })
-      p.box([w + 0.12, 0.34, d + 0.12], [0, 0, 0], trim, { b: 0.06, rough: 0.7 })
-      band(p, w, d, upper - 0.09, trim)
+      const y = skin(p, { w, d, far: k.far, upper, floors, high, top, wall, trim, accent })
       const shop = kit === 'shop' || kit === 'cafe'
       faces(p, w, d, k.far, (long, front) => {
         if (front) {
@@ -323,12 +445,8 @@ function ordinary({ id, spot: [x, z], size: [w, d], floors, tones: [wall, trim, 
           const n = Math.round(long / 1.5)
           for (let i = 0; i < n; i++) win(p, -long / 2 + ((i + 0.5) * long) / n, FLOOR + 0.62, 0.7, 0.8, { frame: trim, lit: true })
         }
-        bricks(p, long, 0.5, top - 0.3, trim)
       })
-      storeys(p, w, d, k.far, upper, floors, { frame: trim, boxes: 0.35 })
-      for (let f = 1; f < floors; f++) band(p, w, d, upper + f * high - 0.05, trim, { h: 0.09, out: 0.04 })
-      roof(p, { w, d, top, wall, trim, tiles, far: k.far })
-      if (giant) giants[giant](p, -k.far * w * 0.05, top + 0.18, d * 0.02)
+      if (giant) giants[giant](p, -k.far * w * 0.05, y, d * 0.02)
     },
     street(p) {
       // Pots at the door, and a board for the shops. Around the corner it stands left of the door, out of your way.
@@ -344,27 +462,18 @@ function ordinary({ id, spot: [x, z], size: [w, d], floors, tones: [wall, trim, 
   })
 }
 
-const looks = {
-  gable: (tones, dormer = 0) => (p, { w, d, top, wall, trim, far }) => (gable(p, w, d, top, 1.25, tones, { wall, trim, dormer }), roofs.chimney(p, far * w * 0.24, top + 1.0, -d * 0.2)),
-  steps: (tones) => (p, { w, d, top, far }) => (steps(p, w, d, top, 1.15, tones), roofs.skylight(p, 0, top + 1.19, 0, 0.5, 0.6)),
-  tank: (p, { w, d, top, wall, trim, far }) => (flatRoof(p, w, d, top, { wall, trim }), roofs.tank(p, far * w * 0.2, top + 0.18, -d * 0.18), roofs.garden(p, -far * w * 0.16, top + 0.18, d * 0.22, 1.7, 0.6), roofs.cat(p, -far * (w / 2 - 0.05), top + 0.5, -d * 0.1)),
-  terrace: (p, { w, d, top, wall, trim }) => (flatRoof(p, w, d, top, { wall, trim }), roofs.terrace(p, w, d, top + 0.18)),
-  washing: (p, { w, d, top, wall, trim, far }) => (flatRoof(p, w, d, top, { wall, trim }), roofs.washing(p, 0, top + 0.18, d * 0.08), roofs.vents(p, far * w * 0.22, top + 0.18, -d * 0.28), roofs.garden(p, 0, top + 0.18, d * 0.33, w - 0.9, 0.42)),
-  vents: (p, { w, d, top, wall, trim, far }) => (flatRoof(p, w, d, top, { wall, trim }), roofs.skylight(p, -far * w * 0.14, top + 0.18, d * 0.14), roofs.vents(p, far * w * 0.18, top + 0.18, -d * 0.22), roofs.garden(p, 0, top + 0.18, d * 0.36, w - 0.8, 0.4)),
-  giant: (deck) => (p, { w, d, top, wall, trim }) => flatRoof(p, w, d, top, { wall, trim, deck }),
-}
 const warmRoom = { wall: '#f6dfb4', dado: '#c07f50' }, rose = { wall: '#f3cfc0', dado: '#a8604f', floor: ['#c98a5a', '#bd7d4e'] }, mint = { wall: '#cfe4d2', dado: '#5f9080', floor: ['#d6a36c', '#ca945c'] }, sky = { wall: '#cddcec', dado: '#5f80a8', floor: ['#cf9c68', '#c38f5a'] }
 
 // [middle], [width of the front, depth], floors above the room, colours: wall, trim, accent.
 export const others = [
-  { id: 'cafe', spot: [-12.1, -2.4], size: [3.9, 5.4], floors: 1, tones: ['#f0dcc0', cream, '#4f8f80'], roof: looks.giant('#a4ccb8'), giant: 'cup', kit: 'cafe', v: 0, prop: 'cakes', sign: 'cup', door: 1.0, style: { ...mint, floor: ['#f0e4d0', '#8fb0a4'], tiles: 0.5 } },
-  { id: 'toys', spot: [-27.5, 12.3], size: [3.5, 4.4], floors: 1, tones: ['#e8b850', cream, '#d8503f'], roof: looks.giant('#a8c8dc'), giant: 'bear', kit: 'shop', v: 1, prop: 'toys', sign: 'bear', door: 0.85, style: sky },
-  { id: 'noodles', spot: [-20.15, 7.45], size: [3.4, 3.7], east: true, floors: 0, tones: ['#c8604a', cream, '#c2452f'], roof: looks.giant('#f0d49a'), giant: 'bowl', kit: 'cafe', v: 1, prop: 'bowls', sign: 'bowl', door: -0.85, style: { wall: '#f6d8b0', dado: '#a8402f', floor: ['#8a5a3e', '#7f5036'] } },
-  { id: 'rowhouse', spot: [-3.0, 12.3], size: [3.5, 4.4], floors: 1, tones: ['#7fa8b8', cream, '#d8703f'], roof: looks.gable(['#d8704a', '#c8603f', '#e08058'], 1), kit: 'flat', v: 1, door: 0.8, style: rose },
-  { id: 'studio', spot: [23.05, 7.5], size: [3.3, 3.7], east: true, floors: 1, tones: ['#d89a7a', cream, '#5f86a8'], roof: looks.vents, kit: 'office', v: 1, door: -0.8, style: warmRoom },
-  { id: 'flowers', spot: [9.25, -1.4], size: [3.5, 4.4], floors: 1, tones: ['#f0b8a8', cream, '#5f9a72'], roof: looks.giant('#bcd8a0'), giant: 'flower', kit: 'shop', v: 0, prop: 'flowers', sign: 'flower', door: 0.85, style: { ...mint, floor: ['#e8dcc8', '#c8b49a'], tiles: 0.45 } },
-  { id: 'flat', spot: [23.2, -1.4], size: [3.5, 4.4], floors: 2, tones: ['#b8a0c8', cream, '#e8a04a'], roof: looks.steps(['#e8a45c', '#dc964c']), kit: 'flat', v: 2, door: 0.8, style: { wall: '#e6d8ec', dado: '#8a70a0', floor: ['#cf9c68', '#c38f5a'] } },
-  { id: 'tower', spot: [-26.3, -15.4], size: [4.8, 5.0], floors: 4, tones: ['#d87f5f', cream, '#4f86a8'], roof: looks.tank, kit: 'flat', v: 0, door: 1.2, style: warmRoom },
-  { id: 'office', spot: [23.65, -15.4], size: [3.1, 5.0], floors: 3, tones: ['#8fb0a0', cream, '#d8703f'], roof: looks.terrace, kit: 'office', v: 0, door: 0.55, style: mint },
+  { id: 'cafe', spot: [-12.1, -2.4], size: [3.9, 5.4], floors: 1, tones: ['#2f9f96', cream, '#ffb43a'], skin: skins.tin, giant: 'cup', kit: 'cafe', v: 0, prop: 'cakes', sign: 'cup', door: 1.0, style: { ...mint, floor: ['#f0e4d0', '#8fb0a4'], tiles: 0.5 } },
+  { id: 'toys', spot: [-27.5, 12.3], size: [3.5, 4.4], floors: 1, tones: ['#ffc62e', '#fbf4e8', '#e2483f'], skin: skins.bricks(['#ffc62e', '#3f86d8', '#e2483f']), giant: 'bear', kit: 'shop', v: 1, prop: 'toys', sign: 'bear', door: 0.85, style: sky },
+  { id: 'noodles', spot: [-20.15, 7.45], size: [3.4, 3.7], east: true, floors: 0, tones: ['#fbf4e8', '#fbf4e8', '#e2483f'], skin: skins.pail, kit: 'cafe', v: 1, prop: 'bowls', sign: 'bowl', door: -0.85, style: { wall: '#f6d8b0', dado: '#a8402f', floor: ['#8a5a3e', '#7f5036'] } },
+  { id: 'rowhouse', spot: [-3.0, 12.3], size: [3.5, 4.4], floors: 1, tones: ['#6fb0e4', '#fbf4e8', '#ffb43a'], skin: skins.doll(['#e2483f', '#ee5a48']), kit: 'flat', v: 1, door: 0.8, style: rose },
+  { id: 'studio', spot: [23.05, 7.5], size: [3.3, 3.7], east: true, floors: 1, tones: ['#fbf4e8', '#fbf4e8', '#3f86d8'], skin: skins.milk, kit: 'office', v: 1, door: -0.8, style: warmRoom },
+  { id: 'flowers', spot: [9.25, -1.4], size: [3.5, 4.4], floors: 1, tones: ['#f284a8', '#fbf4e8', '#4fae5a'], skin: skins.felt, giant: 'flower', kit: 'shop', v: 0, prop: 'flowers', sign: 'flower', door: 0.85, style: { ...mint, floor: ['#e8dcc8', '#c8b49a'], tiles: 0.45 } },
+  { id: 'flat', spot: [23.2, -1.4], size: [3.5, 4.4], floors: 2, tones: [bare, '#fbf4e8', '#f5862e'], skin: skins.letters, kit: 'flat', v: 2, door: 0.8, style: { wall: '#e6d8ec', dado: '#8a70a0', floor: ['#cf9c68', '#c38f5a'] } },
+  { id: 'tower', spot: [-26.3, -15.4], size: [4.8, 5.0], floors: 4, tones: ['#e2483f', '#fbf4e8', '#3f86d8'], skin: skins.bricks(['#e2483f', '#ffc62e', '#3f86d8', '#58b44f', '#f5862e', '#e2483f'], (p, { w, d, top, far }) => (roofs.tank(p, far * w * 0.2, top + 0.27, -d * 0.18), roofs.garden(p, -far * w * 0.16, top + 0.27, d * 0.24, 2.1, 0.8), roofs.cat(p, -far * (w / 2 - 0.4), top + 0.27, -d * 0.1))), kit: 'flat', v: 0, door: 1.2, style: warmRoom },
+  { id: 'office', spot: [23.65, -15.4], size: [3.1, 5.0], floors: 3, tones: [bare, '#fbf4e8', '#3f86d8'], skin: skins.sorter, kit: 'office', v: 0, door: 0.55, style: mint },
 ]
 export const raiseOthers = () => others.forEach(ordinary)

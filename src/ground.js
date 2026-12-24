@@ -3,12 +3,12 @@ import { Mesh } from 'three'
 import { glow, lampAt, post } from './kit.js'
 import { paint } from './look.js'
 import { Parts, random } from './shapes.js'
-import { button, cap, marble, paperBoat, duck, reel, stick } from './things.js'
+import { button, cap, duck, marble, paperBoat, reel, sew, stick, thread } from './things.js'
 import { blocks, curb, edges, half, inMarket, lane, river, streets, walk } from './world.js'
 
 const PI = Math.PI
 export const floor = -0.5 // the boards of the bedroom, under the rug
-const road = '#7b7f97', line = '#fbf6ea', path = '#e6d5b4', meadow = '#8cba62', lawn = '#5f9d4d', thread = '#f7efdc', blue = '#3f7fd6'
+const road = '#7b7f97', line = '#fbf6ea', path = '#e6d5b4', meadow = '#8cba62', lawn = '#5f9d4d', blue = '#3f7fd6'
 const print = { of: 'mat', rough: 0.95, b: 0.05 }
 const felt = { rough: 1, b: 0.03 }
 const [quayWest, quayEast] = [river.x - river.half, river.x + river.half]
@@ -16,17 +16,6 @@ const [quayWest, quayEast] = [river.x - river.half, river.x + river.half]
 // A patch by its west, east, north and south side.
 const patch = (p, [x0, x1, z0, z1], color, { y = 0, high = 0.07, round = 0.45, ...o } = {}) =>
   p.slab([x1 - x0, high, z1 - z0, round], [(x0 + x1) / 2, y, (z0 + z1) / 2], color, { ...felt, ...o })
-
-// Stitches along the four sides of a patch, a little inside its edge.
-function sew(p, [x0, x1, z0, z1], y, { tone = thread, step = 0.36, gap = 0.12, round = 0.45 } = {}) {
-  for (const [from, to, side, along] of [[x0, x1, z0 + gap, 1], [x0, x1, z1 - gap, 1], [z0, z1, x0 + gap, 0], [z0, z1, x1 - gap, 0]]) {
-    const n = Math.max(1, Math.round((to - from - round * 2) / step))
-    for (let i = 0; i < n; i++) {
-      const v = from + round + ((i + 0.5) * (to - from - round * 2)) / n
-      p.box(along ? [step * 0.55, 0.022, 0.045] : [0.045, 0.022, step * 0.55], along ? [v, y, side] : [side, y, v], tone, { b: 0, rough: 1 })
-    }
-  }
-}
 
 function roads(p) {
   const y = -curb + 0.002

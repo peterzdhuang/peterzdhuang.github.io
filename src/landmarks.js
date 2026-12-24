@@ -1,13 +1,14 @@
 // Ten of the 11 places: what they look like from outside, and the room that shows what I did there. (The house has its own file.)
 // See kits.js for how k says where things stand.
 import { Euler, Matrix4 } from 'three'
-import { band, barrel, doorway, faces, flat as flatRoof, FLOOR, gable, luck, roofs, showcase, TALL, wallLamp, win } from './facade.js'
+import { bare, brick, card, carton, cuts, doorway, faces, FLOOR, hole, knobs, luck, painted, showcase, TALL, timber, tin, wallLamp, win } from './facade.js'
 import { row, set } from './furniture.js'
 import { awning, cream, fresh, glow, gold, ink, lampAt, leaf, plant, post, roundRug, rug, solid, steel, wood } from './kit.js'
 import { backWall, clock, pane, picture, sideWall } from './kits.js'
 import { places } from './places.js'
 import { house } from './rooms.js'
-import { ball, random, tile } from './shapes.js'
+import { ball, random } from './shapes.js'
+import { button, glasses, pencil, star, stick, straw, toyBrick } from './things.js'
 
 const PI = Math.PI
 const at = (id) => places.find((p) => p.id === id)
@@ -18,6 +19,12 @@ const place = (id, o) => {
 const top = FLOOR + TALL + 0.06
 const lying = { rot: [PI / 2, 0, 0] } // for discs that hang on a wall
 const line = (p, points, r, tone, o) => p.rod(points, r, tone, { sides: 5, ...o })
+const magnets = ['#e2483f', '#ffc62e', '#3fa8e0', '#58b44f', '#f5862e'] // letters from the door of a fridge
+// The marble run around the Confluent tower: where stream 0 or 1 is at height t, from 0 to 1. Both end at the same spot.
+export const chute = (i, t) => {
+  const a = PI / 4 + t * PI * (5 + i), r = 2.26 - t * 1.03
+  return [Math.cos(a) * r, top + 0.34 + t * 4.8, Math.sin(a) * r]
+}
 
 // Bars that say how sure somebody is about something.
 const bars = (p, x, y, w, list, high = 0.13, gap = 0.2) => list.forEach(([part, tone], i) => {
@@ -137,45 +144,48 @@ export function raisePlaces() {
       k.guest(p, u(2.3), v(3.97), PI, { sit: 0.4, outfit: 'curly', say: 'I have an exam. Is this road shorter than the other one?' })
     },
     outside(p, k) {
-      const { w, d } = k, brick = '#c4694c', trim = '#f6e6c6', green = ['#3f9060', '#378556', '#4a9c6a']
-      p.box([w, top + 0.1, d], [0, 0, 0], brick, { b: 0.1, rough: 0.7 })
-      p.box([w + 0.14, 0.4, d + 0.14], [0, 0, 0], '#d8cbb8', { b: 0.07 })
-      band(p, w, d, top - 0.02, trim, { h: 0.18, out: 0.1 })
+      // Wooden blocks: three rows of them, two long roof blocks, and a tower in between. Nothing is glued.
+      const { w, d } = k, green = '#2f9f62', red = '#dd4f3c', yellow = '#ffc62e', step = top / 3, r = random(8)
+      p.box([w - 0.7, top - 0.02, d - 0.7], [0, 0, 0], '#5b3820', { b: 0 })
       faces(p, w, d, k.far, (long, front) => {
-        for (let i = 0; i < 5; i++) p.box([long - 0.1, 0.07, 0.05], [0, 0.55 + i * 0.36, 0], i % 2 ? '#cf7558' : '#b85f44', { b: 0.022 })
-        if (front) for (const s of [-1, 1]) for (const x of [1.98, 2.78, 3.58]) win(p, s * x, 0.85, 0.44, 0.92, { frame: trim, lit: true })
-        else for (const x of [-1.5, 0, 1.5]) win(p, x, 0.85, 0.6, 0.92, { frame: trim, lit: true })
+        for (let j = 0; j < 3; j++) {
+          // At the corner the two walls take turns.
+          const [from, to] = front ? [-long / 2, long / 2 - (j % 2) * 0.62] : [-long / 2 + (1 - (j % 2)) * 0.62, long / 2], n = Math.round((to - from) / 1.45)
+          const cut = (i) => (i % n ? from + ((i + (r() - 0.5) * 0.4) * (to - from)) / n : i ? to : from)
+          for (let i = 0, a = cut(0), b; i < n; i++, a = b) {
+            b = cut(i + 1)
+            const tone = (i * 3 + j * 2 + front) % 5 ? undefined : [red, green, yellow][(i + j) % 3]
+            p.box([b - a - 0.015, step - 0.012, 0.6], [(a + b) / 2, j * step, -0.31 - r() * 0.05], tone ?? ['#e8bd84', '#dfb074', '#edc793'][Math.floor(r() * 3)], { b: 0.065, ...(tone ? painted : timber) })
+          }
+        }
+        for (const x of front ? [-3.45, -2.2, 2.2, 3.45] : [-1.5, 0, 1.5]) hole(p, cuts.arch(0.56, 1.0), [x, 0.72], { rim: bare, wide: 0.12, deep: 0.1, ...timber })
       })
-      gable(p, w, d, top + 0.12, 1.5, green, { wall: brick, trim })
-      // The porch.
+      p.box([w + 0.24, 0.16, d + 0.24], [0, top, 0], bare, { b: 0.06, ...timber })
+      const y = top + 0.16
+      for (const s of [-1, 1]) p.prism([[-d / 2 - 0.05, 0], [d / 2 + 0.05, 0], [0, 1.65]], 2.72, [s * 2.68, y, 0], green, { turn: PI / 2 + s * 0.035, b: 0.07, ...painted })
+      p.at([0, y, 0.1], 0.06, () => {
+        p.box([2.2, 1.45, 2.3], [0, 0, 0], bare, { b: 0.07, ...timber })
+        for (const turn of [0, PI / 2]) p.at([0, 0, 0], turn, () => p.at([0, 0, turn ? 1.1 : 1.15], 0, () => hole(p, cuts.arch(0.8, 1.05), [0, 0.2], { rim: red, wide: 0.13, deep: 0.08, ...painted })))
+        p.cyl([0.98, 0.98, 0.62], [0, 1.46, 0], red, { seg: 30, b: 0.06, ...painted })
+        p.lathe([[0.9, 0], [0.93, 0.06], [0.88, 0.32], [0.7, 0.62], [0.4, 0.84], [0, 0.93]], [0.02, 2.08, 0], yellow, { seg: 30, ...painted })
+        // A paper flag on a toothpick.
+        p.rod([[0, 2.95, 0], [0, 4.0, 0]], 0.035, bare, { sides: 7, ...timber })
+        p.folds([[[0, 3.42, 0], [0.72, 3.66, 0.1], [0, 3.94, 0]]], [0, 0, 0], green, { thick: 0.02, rough: 0.85 })
+      })
+      // The porch: a plank on round blocks, and a triangle on top.
       p.at([0, 0, d / 2], 0, () => {
-        doorway(p, 0, { w: 1.4, h: 1.6, tone: '#a8683c', frame: trim, light: 0 })
-        for (const s of [-1, 1]) wallLamp(p, s * 1.12, 1.45)
-        p.box([3.6, 0.44, 1.35], [0, 2.02, 0.5], trim, { b: 0.08 })
-        p.box([2.5, 0.38, 0.05], [0, 2.05, 1.18], '#2f7a50', { b: 0.022 })
-        p.text('UALBERTA', 0.25, [0, 2.12, 1.22], '#ffe9b4', { fat: 0.2, ...glow(0.6) })
-        p.prism([[-1.95, 0], [1.95, 0], [0, 0.92]], 1.5, [0, 2.46, 0.5], trim, { b: 0.05 })
-        p.prism([[-1.35, 0], [1.35, 0], [0, 0.62]], 0.06, [0, 2.54, 1.25], '#3f9060', { b: 0.02 })
-        p.cyl([0.2, 0.2, 0.08], [0, 2.72, 1.24], gold, { seg: 20, ...lying, b: 0.03 })
-        for (const s of [-1, 1]) for (let i = 0; i < 4; i++) p.add(tile(2.3, 0.13, 0.46), [s * 1.03, 2.98, -0.12 + i * 0.42], green[i % 3], { rot: [0, 0, -s * 0.44], rough: 0.45 })
-        p.rod([[0, 3.5, -0.3], [0, 3.5, 1.34]], 0.09, '#2f7a50', { sides: 10 })
+        doorway(p, 0, { w: 1.4, h: 1.6, tone: green, frame: yellow, light: 0 })
+        for (const s of [-1, 1]) wallLamp(p, s * 1.15, 1.45, { tone: yellow })
+        p.box([3.9, 0.46, 1.35], [0, 2.02, 0.5], green, { b: 0.06, ...painted })
+        p.text('UALBERTA', 0.29, [0, 2.11, 1.19], '#fff0b8', { fat: 0.2, ...glow(0.45) })
+        p.prism([[-1.85, 0], [1.85, 0], [0, 1.0]], 1.0, [0, 2.48, 0.55], yellow, { b: 0.06, turn: -0.03, ...painted })
+        p.cyl([0.24, 0.24, 0.06], [0, 2.86, 1.03], red, { seg: 22, ...lying, b: 0.02 })
       })
-      // The golden dome.
-      const y = top + 1.36
-      p.box([1.5, 0.5, 1.5], [0, y, 0], trim, { b: 0.1 })
-      p.cyl([0.46, 0.46, 0.56], [0, y + 0.46, 0], '#ffd58a', { seg: 20, b: 0, ...glow(0.6) })
-      for (let i = 0; i < 8; i++) p.cyl([0.07, 0.07, 0.56], [Math.cos((i * PI) / 4 + 0.4) * 0.54, y + 0.46, Math.sin((i * PI) / 4 + 0.4) * 0.54], cream, { seg: 9 })
-      p.cyl([0.72, 0.72, 0.15], [0, y + 1.0, 0], trim, { seg: 28, b: 0.06 })
-      p.lathe([[0.63, 0], [0.62, 0.18], [0.52, 0.42], [0.32, 0.6], [0.1, 0.68], [0, 0.69]], [0, y + 1.14, 0], gold, { seg: 28, rough: 0.32 })
-      p.cyl([0.05, 0.02, 0.36], [0, y + 1.8, 0], gold, { seg: 9 })
-      p.ball(0.08, [0, y + 2.18, 0], gold, { seg: 10 })
     },
     street(p, { d }) {
-      for (const [i, w] of [3.9, 3.6].entries()) p.box([w, 0.07, 1.5 - i * 0.16], [0, i * 0.06, d / 2 + 0.7], '#e0d3c6', { b: 0.03 })
-      for (const x of [-1.55, -0.86, 0.86, 1.55]) {
-        p.box([0.42, 0.14, 0.42], [x, 0.1, d / 2 + 0.98], '#f6e6c6', { b: 0.05 })
-        p.cyl([0.16, 0.135, 1.72], [x, 0.2, d / 2 + 0.98], cream, { seg: 16 })
-        p.box([0.42, 0.13, 0.42], [x, 1.88, d / 2 + 0.98], '#f6e6c6', { b: 0.05 })
+      for (const [i, w] of [3.9, 3.6].entries()) p.box([w, 0.07, 1.5 - i * 0.16], [0, i * 0.06, d / 2 + 0.7], bare, { b: 0.03, ...timber })
+      for (const [i, x] of [-1.55, -0.86, 0.86, 1.55].entries()) {
+        p.cyl([0.2, 0.2, 1.86], [x, 0.12, d / 2 + 0.98], i % 3 ? '#fbf0d8' : '#dd4f3c', { seg: 18, b: 0.05, ...painted })
         post(p, x, d / 2 + 0.98, 0.18)
       }
     },
@@ -227,42 +237,55 @@ export function raisePlaces() {
       k.guest(p, u(1.05), v(3.0), turn + PI, { sit: 0.4, outfit: 'headphones', say: 'Quiet night on call. The robot took that alarm, not me.' })
     },
     outside(p, k) {
-      const { w, d } = k, frame = '#efe0bd', orange = '#ee9038'
-      const block = (y, a, b, floors, high) => {
-        p.box([a, floors * high + 0.06, b], [0, y, 0], '#3f6a9c', { b: 0.14, rough: 0.12 })
+      // Three cardboard boxes on top of each other, and one more that is still open. The windows are cut out.
+      const { w, d } = k, kraft = '#d8a263', orange = '#f08a2e', mark = '#6b4022'
+      const stack = (y, a, h, b, turn, rows, per, tape) => p.at([0, y, 0], turn, () => {
+        carton(p, a, h, b, tape)
         faces(p, a, b, k.far, (long) => {
-          const n = Math.round(long / 0.62)
-          for (let f = 0; f < floors; f++) for (let i = 0; i < n; i++) {
-            const lit = luck() < 0.42
-            p.box([long / n - 0.12, high - 0.2, 0.03], [-long / 2 + ((i + 0.5) * long) / n, y + f * high + 0.13, 0.0], lit ? ['#ffc56e', '#ffd694', '#ffb45a'][Math.floor(luck() * 3)] : '#35568c', lit ? { b: 0, low: 0.75, ...glow(0.35 + luck() * 0.4) } : { b: 0, rough: 0.05, tip: '#5f86c0' })
+          for (let f = 0; f < rows; f++) for (let i = 0; i < per; i++) {
+            const [x, y, lean] = [-long / 2 + ((i + 0.5) * long) / per + (luck() - 0.5) * 0.08, 0.2 + f * 0.74, (luck() - 0.5) * 0.1], [u, v] = [0.44, 0.5]
+            hole(p, cuts.door(u, v), [x, y], { rim: '#a8743e', lean, k: 0.4 + luck() * 0.5 })
+            // Some still hang on one side, like a shutter.
+            if (luck() < 0.3) p.at([x - u / 2, y, 0.03], -2.0 - luck() * 0.6, () => p.box([u, v, 0.035], [u / 2, 0, 0], '#e2b276', { ...card, b: 0 }))
           }
-          for (let i = 0; i <= n; i++) p.box([0.085, floors * high, 0.1], [-long / 2 + (i * long) / n, y, 0.0], frame, { b: 0.035 })
         })
-        for (let f = 0; f <= floors; f++) band(p, a, b, y + f * high - 0.05, frame, { h: 0.13, out: 0.07 })
-      }
-      block(0.06, w, d, 1, top)
-      block(top + 0.1, 4.2, 4.2, 4, 0.78)
-      block(top + 3.4, 3.0, 3.0, 3, 0.78)
-      const y = top + 5.85
-      // The parcel on top.
-      p.at([0, y, 0], 0.18, () => {
-        p.box([1.9, 1.15, 1.7], [0, 0, 0], '#dba468', { b: 0.09, rough: 0.8 })
-        p.box([0.4, 1.165, 1.72], [0, 0, 0], orange, { b: 0.09 })
-        p.box([0.6, 0.36, 0.03], [0.55, 0.5, 0.85], '#fff8e4', { b: 0.013 })
-        for (let i = 0; i < 3; i++) p.box([0.4 - i * 0.1, 0.03, 0.01], [0.5 - i * 0.05, 0.76 - i * 0.08, 0.87], ink, { b: 0 })
       })
-      // Green on the steps of the tower.
-      for (const [x, z, h, s] of [[2.25, 1.6, top + 0.12, 0.26], [2.28, 0.9, top + 0.12, 0.2], [2.25, -0.2, top + 0.12, 0.24], [-1.5, 2.28, top + 0.12, 0.24], [1.3, 2.28, top + 0.12, 0.22], [1.8, 0.9, top + 3.42, 0.24], [1.8, -0.3, top + 3.42, 0.2], [0.8, 1.8, top + 3.42, 0.24], [-0.7, 1.8, top + 3.42, 0.2]]) p.ball(s, [x, h + s * 0.7, z], leaf, { seg: 12, tip: fresh, rough: 1 })
+      stack(0.06, w, top, d, 0, 0, 0, { tape: orange, wide: 0.55, across: true, at: -1.2 })
+      stack(top + 0.06, 4.1, 3.1, 4.1, 0.05, 4, 4, { hang: 0.24 })
+      stack(top + 3.16, 3.0, 2.36, 3.0, -0.08, 3, 3, { across: true, hang: 0.2 })
+      // What is printed on the lowest box: this side up, and an address.
+      p.at([w / 2 + 0.02, 0, 0], PI / 2, () => {
+        for (const x of [-1.75, -1.2]) p.prism([[-0.08, 0], [0.08, 0], [0.08, 0.5], [-0.08, 0.5]], 0.012, [x, 0.9, 0], mark, { b: 0, rough: 0.9 }), p.prism([[-0.22, 0], [0.22, 0], [0, 0.3]], 0.012, [x, 1.36, 0], mark, { b: 0, rough: 0.9 })
+        p.box([1.6, 0.05, 0.012], [-1.48, 0.72, 0], mark, { b: 0 })
+        p.box([1.5, 1.05, 0.015], [1.35, 0.75, 0], '#fbf4e4', { b: 0, turn: 0, rot: [0, 0, 0.03] })
+        for (let i = 0; i < 13; i++) p.box([0.035 + (i % 3) * 0.02, 0.36, 0.012], [0.82 + i * 0.088, 0.86, 0.01], ink, { b: 0 })
+        for (let i = 0; i < 3; i++) p.box([1.0 - i * 0.24, 0.06, 0.012], [1.2 - i * 0.12, 1.62 - i * 0.13, 0.01], ink, { b: 0 })
+      })
+      // The open box, with two parcels in it.
+      p.at([0, top + 5.52, 0], 0.22, () => {
+        const [a, h, b] = [2.0, 1.0, 1.7]
+        p.box([a - 0.06, 0.5, b - 0.06], [0, 0, 0], '#8a5a30', { ...card, b: 0 })
+        for (const [x, z, wide, turn] of [[0, b / 2, a, 0], [0, -b / 2, a, PI], [a / 2, 0, b, PI / 2], [-a / 2, 0, b, -PI / 2]]) p.at([x, 0, z], turn, () => {
+          p.box([wide, h, 0.07], [0, 0, 0], kraft, card)
+          p.at([0, h - 0.02, 0], [turn % PI ? 1.9 : 1.2, 0, 0], () => p.box([wide - 0.06, 0.78, 0.06], [0, 0, 0], '#e6b57c', card))
+        })
+        for (const [x, z, s, tone, bow, turn] of [[-0.4, 0.1, 0.95, '#3f86d8', '#ffd24a', 0.3], [0.52, -0.2, 0.72, '#e2503f', '#fbf4e4', -0.4]]) p.at([x, 0.5, z], turn, () => {
+          p.box([s, s * 0.95, s], [0, 0, 0], tone, { b: 0.04, rough: 0.5 })
+          p.box([s * 0.2, s * 0.96, s * 1.01], [0, 0, 0], bow, { b: 0.02, rough: 0.35 }), p.box([s * 1.01, s * 0.96, s * 0.2], [0, 0, 0], bow, { b: 0.02, rough: 0.35 })
+          for (const e of [-1, 1]) p.ring([s * 0.16, s * 0.06], [e * s * 0.15, s * 1.0, 0], bow, { seg: 12, sides: 5, rot: [PI / 2 - 0.4, 0, 0] })
+        })
+      })
       p.at([0, 0, d / 2], 0, () => {
-        doorway(p, 0, { w: 1.5, h: 1.6, tone: orange, frame, light: 0 })
-        p.box([4.2, 0.18, 1.05], [0, 1.86, 0.5], orange, { b: 0.075 })
-        for (const s of [-1, 1]) p.cyl([0.065, 0.065, 1.8], [s * 1.9, 0.06, 0.88], frame, { seg: 12 }), p.ball(0.08, [s * 1.1, 1.84, 0.7], '#ffe3a4', { seg: 9, ...glow(2.4) }), lampAt(p, s * 1.1, 1.75, 0.8, { power: 0.8, reach: 3, size: 0.09 })
-        p.text('AMAZON', 0.52, [0, 2.06, 0.86], '#fff6e4', { fat: 0.2, ...glow(0.45) })
+        doorway(p, 0, { w: 1.5, h: 1.6, tone: orange, frame: '#e6b57c', light: 0, of: 'card' })
+        p.box([4.2, 0.1, 1.15], [0, 1.9, 0.52], '#e6b57c', { ...card, rot: [0.05, 0, 0] })
+        for (const s of [-1, 1]) p.at([s * 1.9, 0.06, 0.88], 0, () => straw(p, 1.84, orange)), p.ball([0.08, 0.1, 0.08], [s * 1.1, 1.8, 0.7], '#ffe3a4', { seg: 9, ...glow(2.4) }), lampAt(p, s * 1.1, 1.75, 0.8, { power: 0.8, reach: 3, size: 0.09 })
+        // Magnets from the fridge.
+        p.text('AMAZON', 0.56, [0, 2.06, 0.9], magnets, { fat: 0.21, ...glow(0.22) })
       })
     },
     street(p, { d }) {
       for (const s of [-1, 1]) post(p, s * 1.9, d / 2 + 0.88, 0.1)
-      const parcel = (x, y, z, s, turn) => p.at([x, y, z], turn, () => (p.box([s, s * 0.74, s * 0.84], [0, 0, 0], '#dba468', { b: 0.035, rough: 0.8 }), p.box([s * 0.2, s * 0.745, s * 0.845], [0, 0, 0], '#ee9038', { b: 0.035 })))
+      const parcel = (x, y, z, s, turn) => p.at([x, y, z], turn, () => carton(p, s, s * 0.74, s * 0.84, { tape: '#f08a2e', wide: s * 0.2, hang: s * 0.74 }))
       parcel(1.45, 0, d / 2 + 0.45, 0.62, 0.15), parcel(1.5, 0.46, d / 2 + 0.42, 0.42, -0.2), parcel(-1.45, 0, d / 2 + 0.42, 0.5, -0.12)
       solid(p, 1.45, d / 2 + 0.45, 0.65, 0.55), solid(p, -1.45, d / 2 + 0.42, 0.5, 0.45)
     },
@@ -334,33 +357,32 @@ export function raisePlaces() {
       k.guest(p, u(2.2), v(1.75), 0.6, { outfit: 'helmet', talk: 1, say: 'Press the red button if you like. The cluster comes back stronger.' })
     },
     outside(p, k) {
-      const { w, d } = k, navy = '#3558b0', pale = '#eaf0f8', stream = '#6fd4f0'
-      p.box([w, top + 0.06, d], [0, 0, 0], navy, { b: 0.34, rough: 0.3 })
-      p.box([w + 0.12, 0.3, d + 0.12], [0, 0, 0], pale, { b: 0.1 })
-      band(p, w, d, top - 0.02, pale, { h: 0.2, out: 0.1 })
+      // Rings on a stick, the biggest one below, with a marble run around them. Its two streams flow together at the bottom.
+      const { w, d } = k, navy = '#2f62c8', pale = '#fbf0d8'
+      p.box([w, top, d], [0, 0, 0], navy, { b: 0.2, ...painted })
+      p.box([w + 0.12, 0.24, d + 0.12], [0, 0, 0], bare, { b: 0.08, ...timber })
+      p.box([w + 0.12, 0.2, d + 0.12], [0, top - 0.04, 0], bare, { b: 0.08, ...timber })
       faces(p, w, d, k.far, (long, front) => {
-        for (const x of front ? [-1.9, 1.9] : [-1.55, -0.5, 0.55, 1.6]) win(p, x, 0.62, front ? 0.9 : 0.72, 1.2, { frame: pale, lit: true, bars: false })
+        for (const x of front ? [-1.85, 1.85] : [-1.6, -0.5, 0.6, 1.7]) hole(p, cuts.circle(0.36), [x, 1.12], { rim: '#ffc62e', wide: 0.12, deep: 0.1, ...painted })
       })
-      // The tower.
-      const y = top + 0.12, high = 5.4, r = (t) => 1.85 - t * 0.42
-      p.cyl([r(0), r(1), high], [0, y, 0], navy, { seg: 40, rough: 0.12, tip: '#5a86d8' })
-      const floors = 9
-      for (let f = 0; f <= floors; f++) p.cyl([r(f / floors) + 0.06, r(f / floors) + 0.05, 0.12], [0, y + (f * (high - 0.1)) / floors, 0], pale, { seg: 40, b: 0.05 })
-      for (let f = 0; f < floors; f++)
-        for (let i = 0; i < 11; i++) {
-          if (luck() > 0.5) continue
-          const a = -0.9 + i * 0.32, t = (f + 0.5) / floors
-          p.box([0.42, high / floors - 0.22, 0.05], [Math.sin(a) * (r(t) - 0.005), y + (f * (high - 0.1)) / floors + 0.15, Math.cos(a) * (r(t) - 0.005)], ['#ffc56e', '#ffd694'][i % 2], { b: 0.01, turn: a, ...glow(0.35 + luck() * 0.4) })
-        }
-      for (const start of [0.4, 0.4 + PI]) p.rod(Array.from({ length: 60 }, (_, i) => { const t = i / 59, a = start + t * PI * 3; return [Math.cos(a) * (r(t) + 0.2), y + 0.15 + t * (high - 0.3), Math.sin(a) * (r(t) + 0.2)] }), 0.13, stream, { sides: 9, ...glow(0.55) })
-      p.cyl([1.6, 1.45, 0.3], [0, y + high - 0.04, 0], pale, { seg: 40, b: 0.11 })
-      p.lathe([[1.1, 0], [1.08, 0.2], [0.8, 0.5], [0.35, 0.68], [0, 0.72]], [0, y + high + 0.22, 0], '#8fc8e4', { seg: 34, rough: 0.3 })
-      p.ball(0.17, [0, y + high + 1.06, 0], stream, { seg: 14, ...glow(1.2) })
+      const y = top + 0.16, tones = ['#e2483f', '#f5862e', '#ffc62e', '#58b44f', '#3fa8e0', '#6a5fd0', '#e0689a']
+      for (const [i, tone] of tones.entries()) {
+        const r = 1.92 - i * 0.155
+        p.cyl([r - 0.32, r - 0.32, 0.12], [0, y + i * 0.74 - 0.02, 0], '#ffdc9a', { seg: 26, b: 0, ...glow(0.7) })
+        p.cyl([r, r, 0.66], [0.03 * Math.sin(i * 2), y + i * 0.74 + 0.08, 0.03 * Math.cos(i * 3)], tone, { seg: 34, b: 0.28, rough: 0.22 })
+      }
+      p.cyl([0.2, 0.18, 0.4], [0, y + 5.2, 0], bare, { seg: 14, b: 0.03, ...timber })
+      p.ball(0.5, [0, y + 5.85, 0], '#e2483f', { seg: 24, rough: 0.2 })
+      for (const [i, tone] of ['#ffd24a', '#7fd4f4'].entries()) {
+        p.strip(Array.from({ length: 72 }, (_, k) => chute(i, 1 - k / 71)), [[-0.2, 0.16], [-0.14, 0.05], [0, 0], [0.14, 0.05], [0.2, 0.16], [0.25, 0.16], [0.18, 0.01], [0, -0.05], [-0.18, 0.01], [-0.25, 0.16], [-0.2, 0.16]], tone, { rough: 0.22 })
+        // Pegs that hold it.
+        for (let k = 1; k < 9; k++) { const [x, h, z] = chute(i, k / 9), far = Math.hypot(x, z); p.rod([[x * 1.06, h - 0.1, z * 1.06], [(x / far) * 0.9, h - 0.1, (z / far) * 0.9]], 0.05, bare, { sides: 6, ...timber }) }
+      }
       p.at([0, 0, d / 2], 0, () => {
-        doorway(p, 0, { w: 1.4, h: 1.6, tone: '#4fb8d8', frame: pale, light: 0 })
-        p.box([4.3, 0.17, 0.95], [0, 1.86, 0.45], pale, { b: 0.07 })
-        p.text('CONFLUENT', 0.42, [0, 2.05, 0.78], '#bfe4ff', { fat: 0.2, ...glow(0.5) })
-        for (const s of [-1, 1]) p.ball(0.08, [s * 1.0, 1.84, 0.62], '#ffe3a4', { seg: 9, ...glow(2.4) }), lampAt(p, s * 1.0, 1.75, 0.75, { power: 0.8, reach: 3, size: 0.09 })
+        doorway(p, 0, { w: 1.4, h: 1.6, tone: '#3fa8e0', frame: pale, light: 0 })
+        p.box([4.4, 0.18, 1.0], [0, 1.86, 0.45], pale, { b: 0.06, ...painted })
+        p.text('CONFLUENT', 0.42, [0, 2.05, 0.8], magnets, { fat: 0.21, ...glow(0.22) })
+        for (const s of [-1, 1]) p.ball([0.08, 0.1, 0.08], [s * 1.0, 1.82, 0.62], '#ffe3a4', { seg: 9, ...glow(2.4) }), lampAt(p, s * 1.0, 1.75, 0.75, { power: 0.8, reach: 3, size: 0.09 })
       })
     },
     street(p, { d }) {
@@ -425,35 +447,39 @@ export function raisePlaces() {
       k.guest(p, u(3.7), v(3.05), PI + 0.4, { outfit: 'helmet', talk: 1 })
     },
     outside(p, k) {
-      const { w, d } = k, slab = '#d3c8c0', yellow = '#f0b436'
-      p.box([w, top, d], [0, 0, 0], '#c9b8ae', { b: 0.06, rough: 0.8 })
+      // Plastic bricks. The ground floor is done, and the next one has only two walls so far.
+      const { w, d } = k, yellow = '#ffc62e', red = '#e2483f', blue = '#3f86d8', white = '#f4f0e6'
+      p.box([w, top, d], [0, 0, 0], yellow, brick)
+      p.box([w + 0.02, 0.48, d + 0.02], [0, 0, 0], red, brick)
       faces(p, w, d, k.far, (long, front) => {
-        // Blocks laid in rows, with a few still missing their paint.
-        for (let y = 0; y < 5; y++) for (let i = 0; i < Math.round(long / 0.62); i++) if (luck() < 0.5) p.box([0.54, 0.32, 0.05], [-long / 2 + 0.36 + i * 0.6 + (y % 2) * 0.12, 0.16 + y * 0.38, 0], ['#d6c6ba', '#bfaca2', '#e0a888'][Math.floor(luck() * 3)], { b: 0.022, rough: 0.8 })
         if (front) {
-          doorway(p, k.door, { tone: '#4f86a8', frame: '#c98d55', light: -1 })
-          win(p, -0.8, 0.7, 1.5, 0.9, { frame: '#c98d55', lit: true })
-          p.box([1.1, 0.4, 0.05], [-1.9 + 0.1, 1.72, 0.03], yellow, { b: 0.02 })
-        } else for (const x of [-1.4, 0.7]) win(p, x, 0.7, 1.0, 0.9, { frame: '#c98d55', lit: true })
+          doorway(p, k.door, { tone: blue, frame: white, light: -1, of: 'plastic' })
+          win(p, -0.8, 0.7, 1.5, 0.9, { frame: white, lit: true })
+        } else for (const x of [-1.4, 0.7]) win(p, x, 0.7, 1.0, 0.9, { frame: white, lit: true })
       })
-      // The next floor: a slab, columns, half a wall, and steel that waits for more concrete.
-      p.box([w + 0.3, 0.24, d + 0.3], [0, top - 0.04, 0], slab, { b: 0.06, rough: 0.8 })
-      for (const x of [-1, 0, 1]) for (const z of [-1, 1]) p.box([0.32, 1.25, 0.32], [x * (w / 2 - 0.3), top + 0.18, z * (d / 2 - 0.3)], slab, { b: 0.05, rough: 0.8 })
-      p.box([w + 0.2, 0.2, d + 0.2], [0, top + 1.4, 0], slab, { b: 0.06, rough: 0.8 })
-      for (let y = 0; y < 3; y++) for (let i = 0; i < 7 - y * 2; i++) p.box([0.56, 0.28, 0.24], [-w / 2 + 0.75 + i * 0.6 + (y % 2) * 0.2, top + 0.2 + y * 0.3, d / 2 - 0.3], ['#d9805f', '#cf7352', '#e08a68'][(i + y) % 3], { b: 0.04, rough: 0.8 })
-      for (const x of [-1, 0, 1]) for (const z of [-1, 1]) for (const e of [-0.08, 0.08]) line(p, [[x * (w / 2 - 0.3) + e, top + 1.55, z * (d / 2 - 0.3)], [x * (w / 2 - 0.3) + e, top + 2.05, z * (d / 2 - 0.3) + e]], 0.03, '#c8603f', { sides: 6 })
-      // Work lamps on the top floor.
-      for (const [x, z] of [[-1.6, 1.2], [1.7, -1.0]]) {
-        for (const e of [0, 2.1, 4.2]) line(p, [[x, top + 2.1, z], [x + Math.cos(e) * 0.22, top + 1.6, z + Math.sin(e) * 0.22]], 0.022, ink)
-        p.box([0.34, 0.24, 0.12], [x, top + 2.05, z], yellow, { b: 0.045, turn: 0.6 })
-        p.box([0.26, 0.16, 0.02], [x + 0.035, top + 2.09, z + 0.055], '#fff0c0', { b: 0, turn: 0.6, ...glow(2) })
+      knobs(p, w + 0.1, d + 0.1, top, '#b4bccb')
+      const y = top + 0.17, tones = [red, white, yellow, blue, '#58b44f']
+      for (let j = 0; j < 4; j++) {
+        for (let i = 0; i < 3 - (j > 1) - (j > 2); i++) toyBrick(p, [-w / 2 + 0.95 + i * 1.68 + (j % 2) * 0.42, y + j * 0.48, -d / 2 + 0.46], tones[(i * 2 + j) % 5])
+        for (let i = 0; i < 2 - (j > 2); i++) toyBrick(p, [-w / 2 + 0.46, y + j * 0.48, -d / 2 + 1.75 + i * 1.68 - (j % 2) * 0.42], tones[(i + j * 2 + 1) % 5], { turn: PI / 2 })
       }
-      // Scaffolding on the side you see.
+      // Loose bricks that wait for their turn.
+      for (const [x, z, h, turn, tone, long] of [[1.6, 1.5, 0, 0.5, red, 4], [1.75, 1.55, 0.48, 0.2, blue, 2], [0.2, 1.9, 0, -0.3, '#58b44f', 2], [2.1, -0.4, 0, 1.2, white, 3], [0.5, 0.1, 0, 0.9, yellow, 4]]) toyBrick(p, [x, y + h, z], tone, { turn, long })
+      // Work lamps on the top floor.
+      for (const [x, z] of [[-1.5, 1.9], [1.6, -1.7]]) {
+        for (const e of [0, 2.1, 4.2]) line(p, [[x, y + 0.7, z], [x + Math.cos(e) * 0.26, y + 0.1, z + Math.sin(e) * 0.26]], 0.03, blue)
+        p.box([0.4, 0.3, 0.16], [x, y + 0.62, z], red, { b: 0.05, turn: 0.6, rough: 0.3 })
+        p.box([0.3, 0.2, 0.02], [x + 0.047, y + 0.67, z + 0.07], '#fff0c0', { b: 0, turn: 0.6, ...glow(2) })
+      }
+      // Scaffolding on the side you see: wooden sticks through round joints.
       p.at([w / 2 + 0.45, 0, 0], 0, () => {
-        for (const z of [-1.9, 0, 1.9]) for (const x of [-0.28, 0.28]) line(p, [[x, 0.05, z], [x, top + 1.75, z]], 0.038, yellow, { sides: 7 })
-        for (const y of [1.15, 2.35]) p.box([0.62, 0.07, 4.0], [0, y, 0], '#c98d55', { b: 0.028 })
-        for (const y of [1.65, 2.85, 3.55]) line(p, [[0.28, y, -1.9], [0.28, y, 1.9]], 0.026, yellow)
-        for (const [a, b] of [[-1.9, 0], [0, 1.9]]) line(p, [[0.28, 0.1, a], [0.28, 2.3, b]], 0.024, yellow)
+        const dowel = (points) => line(p, points, 0.05, bare, { sides: 7, ...timber }), high = [0.6, 1.75, 2.95]
+        for (const z of [-1.9, 0, 1.9]) for (const x of [-0.24, 0.24]) {
+          dowel([[x, 0.05, z], [x, 3.4, z]])
+          for (const [i, h] of high.entries()) p.cyl([0.13, 0.13, 0.14], [x, h - 0.07, z], [red, blue, '#58b44f'][i], { seg: 12, b: 0.03, ...painted })
+        }
+        for (const h of high) for (const x of [-0.24, 0.24]) dowel([[x, h, -1.9], [x, h, 1.9]])
+        for (const h of [0.68, 1.83]) p.box([0.6, 0.07, 4.0], [0, h, 0], '#58b44f', { b: 0.03, ...painted })
       })
     },
     street(p, { w, d }) {
@@ -530,14 +556,16 @@ export function raisePlaces() {
       k.guest(p, u(0.58), v(3.7), turn - 0.35, { sit: 0.4, outfit: 'bun', say: 'I came for the office tour. This is the whole tour.' })
     },
     outside(p, k) {
-      const { w, d } = k, violet = '#8f6fd8', deep = '#7a5ac4', board = ['#f4c468', '#f9ce7a', '#ecb858']
-      // Walls of upright boards, higher on the left.
-      p.prism([[-w / 2, 0], [w / 2, 0], [w / 2, 2.6], [-w / 2, 3.9]], d, [0, 0, 0], violet, { b: 0.09, rough: 0.7 })
-      p.box([w + 0.12, 0.26, d + 0.12], [0, 0, 0], '#d8cbe0', { b: 0.07 })
-      const lean = Math.atan2(1.3, w), long = Math.hypot(w, 1.3) + 0.5
+      // Wooden sticks from ice lollies, some of them painted, glued side by side. Higher on the left.
+      const { w, d } = k, violet = '#8a63dc', r = random(31), dyed = () => [violet, '#a585ec', violet, bare, '#7750cc'][Math.floor(r() * 5)]
+      p.prism([[-w / 2 + 0.05, 0], [w / 2 - 0.05, 0], [w / 2 - 0.05, 2.55], [-w / 2 + 0.05, 3.8]], d - 0.1, [0, 0, 0], '#5b3f8a', { b: 0, rough: 0.8 })
+      const upright = (x, z, high, turn) => p.at([x, 0, z], turn, () => stick(p, [0, high / 2, 0], high, { wide: 0.43, thick: 0.08, rot: [0, PI / 2, PI / 2 + (r() - 0.5) * 0.03], tone: dyed(), of: 'painted' }))
+      const lean = Math.atan2(1.3, w), long = Math.hypot(w, 1.3) + 0.5, slope = (x) => 2.72 + ((w / 2 - x) / w) * 1.3
+      for (let i = 0; i < 12; i++) { const x = -w / 2 + 0.22 + i * 0.433; upright(x, d / 2 - 0.02, slope(x) + r() * 0.1, 0) }
+      for (let i = 0; i < 12; i++) upright((-k.far * w) / 2 + k.far * 0.02, -d / 2 + 0.2 + i * 0.418, 2.66 + r() * 0.12, PI / 2)
       p.at([0, 0, d / 2], 0, () => {
-        for (let i = 0; i < 12; i++) { const x = -w / 2 + 0.22 + i * 0.435; p.box([0.06, 2.42 + ((w / 2 - x) / w) * 1.3, 0.05], [x, 0.24, 0], deep, { b: 0.02 }) }
-        doorway(p, k.door, { tone: '#f2b83c', light: 1 })
+        for (const [y, tone] of [[0.24, bare], [2.34, '#ffc62e']]) stick(p, [0, y, 0.05], w + 0.3, { wide: 0.36, thick: 0.08, rot: [PI / 2, 0, 0], tone, of: 'painted' })
+        doorway(p, k.door, { tone: '#ffc62e', light: 1 })
         // The window with my desk in it.
         p.box([2.2, 1.12, 0.05], [-1.0, 0.72, 0.0], '#ffd596', { b: 0, low: 0.75, ...glow(0.55) })
         for (const s of [-1, 1]) p.box([0.13, 1.3, 0.2], [-1.0 + s * 1.12, 0.64, 0.05], cream, { b: 0.05 })
@@ -550,23 +578,23 @@ export function raisePlaces() {
         line(p, [[-0.32, 0.75, 0.13], [-0.18, 1.12, 0.13], [-0.4, 1.36, 0.14]], 0.022, '#d8503f'), p.lathe([[0.14, 0], [0.05, 0.14], [0, 0.15]], [-0.44, 1.24, 0.14], '#d8503f', { seg: 14 })
         // The name hangs from the edge of the roof and follows its slope.
         for (const x of [0.05, 1.45]) line(p, [[x, 3.12 - x * 0.25, 0.3], [x, 2.86 - x * 0.25, 0.38]], 0.024, ink)
-        p.text('PIKO', 0.6, [0.75, 2.3, 0.38], '#ffe0a0', { fat: 0.22, rot: [0, 0, -lean], ...glow(0.5) })
+        p.text('PIKO', 0.62, [0.75, 2.3, 0.4], magnets, { fat: 0.23, rot: [0, 0, -lean], ...glow(0.22) })
       })
       p.at([(-k.far * w) / 2, 0, 0], PI / 2, () => {
-        for (let i = 0; i < 11; i++) p.box([0.06, 2.3, 0.05], [-d / 2 + 0.25 + i * 0.45, 0.24, 0], deep, { b: 0.02 })
+        for (const y of [0.24, 2.2]) stick(p, [0, y, 0.05], d + 0.3, { wide: 0.36, thick: 0.08, rot: [PI / 2, 0, 0], tone: y > 1 ? '#ffc62e' : bare, of: 'painted' })
         for (const x of [-1.2, 1.1]) win(p, x, 0.75, 0.85, 0.85, { lit: true, box: true })
       })
-      // A roof of wide boards that run downhill, with trim around it.
-      const mid = 3.32
-      p.box([long, 0.12, d + 0.5], [0, mid, 0], cream, { b: 0.05, rot: [0, 0, -lean] })
-      for (let i = 0; i < 9; i++) p.add(tile(long + 0.08, 0.16, 0.62, 0.09), [0.03, mid + 0.09, -d / 2 - 0.03 + (i * (d + 0.06)) / 8], board[i % 3], { rot: [0, 0, -lean], ...glow(0.14) })
-      // The dish on the roof: this job was remote.
-      p.at([-1.3, 3.75, -0.5], 0.7, () => {
-        p.cyl([0.13, 0.09, 0.6], [0, 0, 0], steel, { seg: 14 })
-        p.lathe([[0, 0], [0.32, 0.05], [0.62, 0.2], [0.78, 0.38], [0.74, 0.4], [0.55, 0.24], [0, 0.07]], [0, 0.62, 0.0], cream, { seg: 28, rot: [0.75, 0, 0], rough: 0.35 })
-        line(p, [[0, 0.75, 0.1], [0, 1.15, 0.62]], 0.03, steel), p.ball(0.1, [0, 1.17, 0.65], '#ff7a5a', { seg: 12, ...glow(0.9) })
+      // The roof: two rows of longer sticks that run downhill, the upper row over the lower one.
+      for (const [row, from] of [[0, 0.24], [1, -0.24]]) for (let i = 0; i < 12; i++) {
+        const u = from * long + (r() - 0.5) * 0.16
+        stick(p, [u * Math.cos(lean), 3.37 + row * 0.07 - u * Math.sin(lean), -d / 2 - 0.12 + (i * (d + 0.24)) / 11], long * 0.56, { wide: 0.5, thick: 0.08, turn: (r() - 0.5) * 0.04, rot: [0, 0, -lean], tone: ['#ffc62e', bare, '#ffd45e', '#edc793'][Math.floor(r() * 4)], of: 'painted' })
+      }
+      // The dish on the roof, a bottle cap on a straw: this job was remote.
+      p.at([-1.3, 3.72, -0.5], 0.7, () => {
+        straw(p, 0.8, '#e2483f', 0.12)
+        p.lathe([[0, 0], [0.32, 0.05], [0.62, 0.2], [0.78, 0.38], [0.74, 0.4], [0.55, 0.24], [0, 0.07]], [0, 0.72, 0.0], '#f4f0e6', { seg: 28, rot: [0.75, 0, 0], rough: 0.25 })
+        line(p, [[0, 0.85, 0.1], [0, 1.25, 0.62]], 0.04, '#3fa8e0'), p.ball(0.13, [0, 1.27, 0.65], '#ff7a5a', { seg: 12, ...glow(0.9) })
       })
-      roofs.skylight(p, 1.2, 3.12, -0.7, 0.7, 0.7)
     },
     street(p, { d, door }) {
       p.at([door - 0.95, 0, d / 2 + 0.38], 0.3, () => {
@@ -631,30 +659,33 @@ export function raisePlaces() {
     },
     outside(p, k) {
       const { w, d } = k
-      // One book: pages, two covers, and a round back that faces the street.
+      // One real book: pages, two covers bound in cloth, and a round back that faces the street.
       const book = (y, a, h, b, cover, edge, turn) => p.at([0, y, 0], turn, () => {
-        p.box([a - 0.34, h - 0.2, b - 0.3], [0, 0.1, -0.1], '#f8ecd0', { b: 0.03, rough: 0.8 })
-        for (let q = 0.24; q < h - 0.2; q += 0.17) p.box([a - 0.3, 0.05, b - 0.26], [0, q, -0.1], '#e4d3ac', { b: 0.02 })
-        for (const s of [0, h - 0.17]) p.box([a, 0.18, b], [0, s, 0], cover, { b: 0.075, rough: 0.5 })
-        p.box([a, h, 0.4], [0, 0, b / 2 - 0.2], cover, { b: 0.16, rough: 0.5 })
-        for (const s of [-1, 1]) for (const e of [0.34, 0.54]) p.box([0.07, h + 0.02, 0.43], [s * (a / 2 - e), -0.01, b / 2 - 0.2], edge, { b: 0.03, rough: 0.35 })
+        p.box([a - 0.34, h - 0.2, b - 0.3], [0, 0.1, -0.1], '#fbf0d4', { b: 0.03, rough: 0.85 })
+        for (let q = 0.2; q < h - 0.18; q += 0.11) p.box([a - 0.31, 0.025, b - 0.27], [0, q, -0.1], '#dcc99c', { b: 0 })
+        p.of('felt', () => {
+          for (const s of [0, h - 0.15]) p.box([a, 0.16, b], [0, s, 0], cover, { b: 0.05, rough: 0.7 })
+          p.box([a, h, 0.4], [0, 0, b / 2 - 0.2], cover, { b: 0.16, rough: 0.7 })
+        })
+        for (const s of [-1, 1]) for (const e of [0.34, 0.54]) p.box([0.07, h + 0.02, 0.43], [s * (a / 2 - e), -0.01, b / 2 - 0.2], edge, { b: 0.03, rough: 0.25 })
       })
-      book(0, w + 0.1, top + 0.1, d + 0.06, '#d4527f', gold, 0)
-      book(top + 0.1, w - 0.5, 0.95, d - 0.3, '#3f98a4', '#ffe0a0', 0.05)
-      book(top + 1.05, w - 1.1, 0.66, d - 0.55, '#eab243', '#d8603f', -0.07)
-      p.at([0, top + 0.1, 0], 0.05, () => p.text('KAFKA', 0.52, [0, 0.21, d / 2 - 0.1], '#fff4da', { fat: 0.21, ...glow(0.35) }))
-      // An open book is the roof.
+      book(0, w + 0.1, top + 0.1, d + 0.06, '#e0487c', gold, 0)
+      book(top + 0.1, w - 0.5, 0.95, d - 0.3, '#2f9fae', '#ffe0a0', 0.06)
+      book(top + 1.05, w - 1.1, 0.66, d - 0.55, '#ffc02e', '#e2483f', -0.09)
+      p.at([0, top + 0.1, 0], 0.06, () => p.text('KAFKA', 0.52, [0, 0.21, d / 2 - 0.1], '#fff4da', { fat: 0.21, ...glow(0.35) }))
+      // Somebody left a book open on top, with their glasses on it, and a pencil to mark the page.
       p.at([0, top + 1.72, 0], -0.05, () => {
         for (const s of [-1, 1]) {
-          p.box([2.5, 0.12, 3.3], [s * 1.18, 0.18, 0], '#8a5fc0', { b: 0.05, rot: [0, 0, s * 0.2] })
-          for (let i = 0; i < 3; i++) p.box([2.34 - i * 0.05, 0.1, 3.06 - i * 0.05], [s * (1.14 - i * 0.01), 0.28 + i * 0.08, 0], i % 2 ? '#e8dcc0' : '#fbf3df', { b: 0.045, rot: [0, 0, s * (0.2 - i * 0.02)] })
+          p.box([2.5, 0.12, 3.3], [s * 1.18, 0.18, 0], '#8a5fd0', { b: 0.05, rot: [0, 0, s * 0.2], of: 'felt', rough: 0.7 })
+          for (let i = 0; i < 3; i++) p.box([2.34 - i * 0.05, 0.1, 3.06 - i * 0.05], [s * (1.14 - i * 0.01), 0.28 + i * 0.08, 0], i % 2 ? '#e8dcc0' : '#fbf3df', { b: 0.045, rough: 0.85, rot: [0, 0, s * (0.2 - i * 0.02)] })
           for (let i = 0; i < 8; i++) { const wide = i % 4 === 3 ? 1.0 : 1.7; p.box([wide, 0.02, 0.09], [s * 1.12 - (1.7 - wide) / 2, 0.545 + (s > 0 ? -1 : 1) * 0.16 * ((1.7 - wide) / 2), -1.2 + i * 0.34], '#a8a0b8', { b: 0, rot: [0, 0, s * 0.165] }) }
         }
-        p.box([0.3, 0.03, 1.5], [0.06, 0.4, 1.35], '#d8503f', { b: 0.012, rot: [0.18, 0, 0] })
+        p.at([-0.1, 0.72, 0.5], [0, 0.35, 0.0], () => glasses(p, '#e2483f'))
+        p.at([1.9, 0.86, 1.6], [PI / 2, 0, 2.75], () => pencil(p, '#58b44f', { long: 3.4, r: 0.13, rubber: true }))
       })
       // The door and two windows are cut into the lowest book.
       p.at([0, 0, d / 2 + 0.03], 0, () => {
-        doorway(p, k.door, { tone: '#8a5a3a', frame: '#fbe8c0', light: -1 })
+        doorway(p, k.door, { tone: '#8a5fd0', frame: '#fbe8c0', light: -1 })
         for (const x of [-2.05, -0.85]) win(p, x, 0.72, 0.74, 0.92, { frame: '#fbe8c0', lit: true, box: true })
       })
     },
@@ -720,19 +751,21 @@ export function raisePlaces() {
       k.guest(p, u(2.75), v(3.15), PI, { outfit: 'headphones', talk: 1, say: 'Say one word. Any word. It is very sure of itself.' })
     },
     outside(p, k) {
-      const { w, d } = k, shell = '#e2604c', face = '#f8e6c4'
-      // The case.
-      p.box([w, 3.5, d], [0, 0, 0], shell, { b: 0.38, rough: 0.35 })
-      p.box([w + 0.1, 0.2, d + 0.1], [0, 0, 0], '#8a4a3a', { b: 0.08 })
+      const { w, d } = k, shell = '#ee4f3a', face = '#fff0cc'
+      // The case: two halves of shiny plastic, with a seam where they meet and a screw in each corner.
+      p.box([w, 3.5, d], [0, 0, 0], shell, { b: 0.38, rough: 0.2 })
+      p.box([w + 0.03, 3.53, 0.05], [0, -0.015, 0.4], '#8f2a1e', { b: 0.02 })
+      p.box([w + 0.1, 0.2, d + 0.1], [0, 0, 0], '#8a2f24', { b: 0.08 })
       p.at([0, 0, d / 2], 0, () => {
-        p.box([w - 0.5, 1.1, 0.14], [0, 2.06, 0], face, { b: 0.06 })
+        p.box([w - 0.5, 1.1, 0.14], [0, 2.06, 0], face, { b: 0.06, rough: 0.25 })
+        for (const s of [-1, 1]) p.cyl([0.09, 0.09, 0.05], [s * (w / 2 - 0.42), 3.3, 0], steel, { seg: 12, ...lying, b: 0.015, ...tin }), p.box([0.13, 0.025, 0.01], [s * (w / 2 - 0.42), 3.29, 0.052], ink, { b: 0, rot: [0, 0, s * 0.6] })
         // The dial, and one bar for each option.
         p.box([1.9, 0.66, 0.06], [0.75, 2.28, 0.05], ink, { b: 0.028 })
         p.at([0, 0, 0.085], 0, () => bars(p, 0.75, 2.75, 1.6, [[0.88, '#7fe090'], [0.46, '#ffd05a'], [0.26, '#ff9a4a'], [0.12, '#ff6a7a']], 0.085, 0.14))
         p.cyl([0.48, 0.48, 0.08], [-1.2, 2.61, 0.04], '#8a4a3a', { seg: 30, ...lying, b: 0.03 })
         for (const r of [0.12, 0.24, 0.36]) p.ring([r, 0.03], [-1.2, 2.61, 0.13], face, { seg: 26, sides: 6, rot: [PI / 2, 0, 0] })
         p.ball(0.06, [-1.2, 2.61, 0.13], gold, { seg: 10 })
-        doorway(p, k.door, { tone: '#4f86a8', frame: face, light: 1 })
+        doorway(p, k.door, { tone: '#3f86d8', frame: face, light: 1, of: 'plastic' })
         win(p, -0.85, 0.68, 1.35, 0.9, { frame: face, lit: true, box: true })
       })
       p.at([w / 2, 0, 0], PI / 2, () => {
@@ -741,12 +774,16 @@ export function raisePlaces() {
         for (let i = 0; i < 6; i++) p.box([2.9, 0.075, 0.05], [0, 2.12 + i * 0.17, 0], '#a83f32', { b: 0.025 })
         for (const y of [2.05, 2.75]) p.cyl([0.17, 0.17, 0.12], [-1.85, y + 0.12, 0], face, { seg: 18, ...lying, b: 0.04 }), p.box([0.03, 0.12, 0.02], [-1.85, y + 0.13, 0.125], '#8a4a3a', { b: 0 })
       })
-      // A handle, the name, and the tower.
-      p.box([w - 0.5, 0.1, d - 0.5], [0, 3.46, 0], '#8a4a3a', { b: 0.04 })
+      // The name, an antenna to pull out, and the tower.
+      p.box([w - 0.5, 0.1, d - 0.5], [0, 3.46, 0], '#8a2f24', { b: 0.04 })
       p.text('AUDIO JEV', 0.42, [0, 3.62, d / 2 - 0.42], '#ffe2a8', { fat: 0.21, gap: 0.36, ...glow(0.5) })
-      p.at([0, 3.5, -0.4], 0, () => {
+      p.at([w / 2 - 0.55, 3.5, -d / 2 + 0.5], [-0.12, 0, -0.62], () => {
+        for (const [y, r, h] of [[0, 0.11, 1.3], [1.3, 0.08, 1.2], [2.5, 0.055, 1.1]]) p.cyl([r, r, h], [0, y, 0], '#d3dae6', { seg: 12, b: 0.02, ...tin })
+        p.ball(0.12, [0, 3.65, 0], '#d3dae6', { seg: 12, ...tin })
+      })
+      p.at([-0.3, 3.5, -0.4], 0, () => {
         p.box([1.8, 0.16, 1.8], [0, 0, 0], face, { b: 0.07 })
-        mast(p, 0.72, 0.15, 0.14, 2.7, 5, '#e2503f', cream)
+        mast(p, 0.72, 0.15, 0.14, 2.7, 5, '#3f86d8', '#ffc62e')
         p.cyl([0.3, 0.3, 0.09], [0, 2.8, 0], '#e2503f', { seg: 18, b: 0.04 })
         p.cyl([0.05, 0.04, 0.55], [0, 2.86, 0], cream, { seg: 9 })
         p.ball(0.17, [0, 3.5, 0], '#ff5a46', { seg: 16, ...glow(1.7) })
@@ -797,22 +834,30 @@ export function raisePlaces() {
       k.room.rally = { x: k.x + x, y: 1.5, z: k.z + z, far: 1.7 }
     },
     outside(p, k) {
-      const { w, d } = k, wall = '#f4e2c2', teal = '#2f9a94'
-      p.box([w, top + 0.12, d], [0, 0, 0], wall, { b: 0.1, rough: 0.7 })
-      p.box([w + 0.14, 0.62, d + 0.14], [0, 0, 0], teal, { b: 0.08 })
-      band(p, w, d, top + 0.0, '#e8803f', { h: 0.18, out: 0.1 })
+      // A shoe box. Its lid became a court: lines of white tape, a net between two pencils, and a real shuttlecock.
+      const { w, d } = k, green = '#1fa58a', orange = '#f5862e', white = '#fbf4e4'
+      p.box([w, top + 0.3, d], [0, 0, 0], '#f6dfb2', card)
+      p.box([w + 0.015, 0.34, d + 0.015], [0, 0.3, 0], orange, { ...card, b: 0 }), p.box([w + 0.015, 0.1, d + 0.015], [0, 0.72, 0], orange, { ...card, b: 0 })
       faces(p, w, d, k.far, (long, front) => {
-        if (!front) { for (const x of [-1.6, 0, 1.6]) win(p, x, 0.9, 1.0, 0.9, { lit: true }); return }
-        for (const x of [-3.4, -2.05, -0.7, 0.65]) win(p, x, 0.9, 0.95, 0.9, { lit: true })
-        doorway(p, k.door, { w: 1.4, h: 1.6, tone: '#e8803f', light: -1 })
-        p.box([2.2, 0.16, 0.8], [k.door, 1.86, 0.36], '#e8803f', { b: 0.065 })
-        p.box([3.9, 0.07, 0.16], [-1.35, 2.44, 0.4], '#e8803f', { b: 0.03 })
-        for (const x of [-3.0, -1.35, 0.3]) line(p, [[x, 2.3, 0.05], [x, 2.44, 0.38]], 0.03, ink)
-        p.text('BADMINTON', 0.44, [-1.35, 2.53, 0.4], '#fff1d0', { fat: 0.21, ...glow(0.45) })
+        for (const x of front ? [-3.4, -2.05, -0.7, 0.65] : [-1.6, 0, 1.6]) hole(p, cuts.door(0.86, 0.72), [x, 0.95], { rim: '#c79a5e', wide: 0.06, lean: (luck() - 0.5) * 0.06, k: 0.6 })
+        if (!front) return
+        doorway(p, k.door, { w: 1.4, h: 1.6, tone: orange, frame: '#e6b57c', light: -1, of: 'card' })
       })
-      barrel(p, w, d, top + 0.16, 1.35, [teal, '#38a8a0', '#2a8c88'], { trim: wall })
-      // A shuttlecock as big as a car has landed over the door.
-      p.at([k.door, top + 1.12, d / 2 - 0.02], 0.25, () => shuttle(p, 3.6, [-1.0, 0, 0], 0.3))
+      p.at([0, top - 0.45, 0], 0.014, () => {
+        const [a, h, b] = [w + 0.26, 0.92, d + 0.26], tape = { b: 0, rough: 0.35 }
+        p.box([a, h, b], [0, 0, 0], green, { ...card, b: 0.05 })
+        p.box([a - 0.5, 0.012, b - 0.5], [0, h - 0.002, 0], '#17907a', { ...tape, rough: 0.8 })
+        const mark = (x, z, u, v) => p.box([u, 0.02, v], [x, h + 0.005, z], white, tape)
+        for (const s of [-1, 1]) mark(0, s * 2.1, 7.5, 0.09), mark(0, s * 1.75, 7.5, 0.07), mark(s * 3.7, 0, 0.09, 4.2), mark(s * 3.3, 0, 0.07, 4.2), mark(s * 1.15, 0, 0.07, 4.2), mark(s * 2.42, 0, 2.5, 0.07)
+        for (const [s, tone] of [[-1, '#e2483f'], [1, '#ffc62e']]) p.at([0, h, s * 2.35], 0, () => { p.cyl([0.3, 0.26, 0.16], [0, 0, 0], tone, { seg: 18, b: 0.05, rough: 0.6 }), p.cyl([0.06, 0.06, 1.25], [0, 0.1, 0], tone, { seg: 8, rough: 0.35 }), p.cyl([0.06, 0.012, 0.16], [0, 1.34, 0], bare, { seg: 8, b: 0, ...timber }) })
+        p.box([0.04, 0.09, 4.62], [0, h + 1.12, 0], white, { b: 0.015, rough: 1 })
+        for (let i = 0; i < 4; i++) p.box([0.014, 0.018, 4.62], [0, h + 0.55 + i * 0.15, 0], white, { b: 0 })
+        for (let i = 0; i <= 24; i++) p.box([0.014, 0.62, 0.018], [0, h + 0.53, -2.3 + i * 0.192], white, { b: 0 })
+        // The sticker on the side of the lid.
+        p.box([4.9, 0.66, 0.015], [-1.25, 0.13, b / 2], white, { b: 0, rot: [0, 0, 0.012], rough: 0.5 })
+        p.text('BADMINTON', 0.42, [-1.25, 0.25, b / 2 + 0.05], ['#e2483f', '#17907a', '#f5862e', '#3f86d8'], { fat: 0.21, ...glow(0.12) })
+      })
+      p.at([k.door - 0.3, top + 0.86, 0.75], 0.5, () => shuttle(p, 4.9, [-1.32, 0, 0], 0.2))
     },
   })
 
@@ -862,27 +907,35 @@ export function raisePlaces() {
       k.guest(p, u(3.05), v(3.38), PI, { sit: 0.36, outfit: 'cap' })
     },
     outside(p, k) {
-      const { w, d } = k, slate = '#6f80b0', orange = '#f08a45', r = random(5)
-      p.box([w, 3.3, d], [0, 0, 0], slate, { b: 0.16, rough: 0.7 })
-      p.box([w + 0.12, 0.3, d + 0.12], [0, 0, 0], '#4a5680', { b: 0.07 })
+      // A peg board: a wooden box full of holes, with pegs, beads and buttons in them. They are holds for very small people.
+      const { w, d } = k, blue = '#3f78d8', orange = '#f5862e', r = random(5), step = 0.5
+      p.box([w, 3.3, d], [0, 0, 0], blue, { b: 0.08, ...painted })
+      p.box([w + 0.12, 0.26, d + 0.12], [0, 0, 0], bare, { b: 0.07, ...timber })
       faces(p, w, d, k.far, (long, front) => {
-        // The outside is a wall to climb too, at least for very small people.
-        for (let i = 0; i < (front ? 20 : 26); i++) {
-          const x = (r() - 0.5) * (long - 0.6), y = front ? 1.95 + r() * 1.15 : 0.5 + r() * 2.5
-          if (front && Math.abs(x - k.door) < 1.0 && y < 2.2) continue
-          hold(p, x, y, 0.05, 0.1 + r() * 0.09, holds[i % 6], i)
+        const n = Math.floor((long - 0.4) / step)
+        for (let i = 0; i <= n; i++) for (let j = 0; j < 6; j++) {
+          const x = (i - n / 2) * step, y = 0.55 + j * step
+          if (front && y < 1.95) continue
+          const tone = holds[Math.floor(r() * 6)], kind = r()
+          if (kind < 0.24) p.cyl([0.13, 0.15, 0.26], [x, y, 0], tone, { seg: 12, ...lying, b: 0.05, rough: 0.25 })
+          else if (kind < 0.36) p.ball(0.17, [x, y, 0.1], tone, { seg: 12, rough: 0.25 })
+          else if (kind < 0.44) p.at([x, y, 0], [PI / 2, 0, 0], () => button(p, [0, 0, 0], tone, { r: 0.24, turn: r() * 3 }))
+          else if (kind < 0.5) p.folds(star(0.24), [x, y, 0.06], tone, { thick: 0.1, rough: 0.3 })
+          else p.cyl([0.065, 0.065, 0.012], [x, y, -0.002], '#1f3f86', { seg: 8, ...lying, b: 0 })
         }
         if (!front) return
-        doorway(p, k.door, { w: 1.4, h: 1.6, tone: orange, frame: cream, light: -1 })
-        for (const x of [-2.55, -1.2, 0.15]) win(p, x, 0.72, 1.0, 0.9, { lit: true })
+        doorway(p, k.door, { w: 1.4, h: 1.6, tone: orange, frame: '#ffc62e', light: -1 })
+        for (const x of [-2.55, -1.2, 0.15]) win(p, x, 0.72, 1.0, 0.9, { frame: '#ffc62e', lit: true })
       })
-      flatRoof(p, w, d, 3.3, { wall: orange, trim: cream, deck: '#d8b894' })
-      p.text('CLIMB', 0.72, [-0.5, 3.86, d / 2 - 0.12], '#ffe2a8', { fat: 0.24, ...glow(0.5) })
-      // A boulder on the roof, with a flag on top.
-      p.at([0.4, 3.42, -0.7], 0.3, () => {
-        p.add(ball(1.25, 1.0, 1.0, 30, (a, b, c) => 0.9 + 0.12 * Math.sin(a * 2.6 + 1) * Math.cos(c * 2.2)), [0, 0.42, 0], '#c2b4b8', { tip: '#e8dcd8', rough: 0.8 })
-        for (const [i, [x, y, z]] of [[0.5, 0.75, 0.83], [-0.1, 0.35, 1.02], [0.95, 0.3, 0.72], [0.15, 1.05, 0.68], [-0.62, 0.85, 0.66], [0.95, 0.85, 0.3]].entries()) hold(p, x, y, z, 0.13, holds[i], i)
-        line(p, [[0, 1.35, 0], [0, 2.15, 0]], 0.03, cream), p.prism([[0, 0], [0.5, 0.16], [0, 0.32]], 0.04, [0.02, 1.8, 0], '#e2503f', { b: 0.012 })
+      // The lid is a tray with a mountain of modelling clay in it.
+      p.box([w + 0.16, 0.16, d + 0.16], [0, 3.28, 0], orange, { b: 0.06, ...painted })
+      for (const s of [-1, 1]) p.box([0.2, 0.3, d + 0.16], [s * (w / 2 - 0.02), 3.4, 0], orange, { b: 0.06, ...painted }), p.box([w + 0.16, 0.3, 0.2], [0, 3.4, s * (d / 2 - 0.02)], orange, { b: 0.06, ...painted })
+      p.text('CLIMB', 0.72, [-0.7, 3.74, d / 2 - 0.04], magnets, { fat: 0.24, ...glow(0.22) })
+      p.at([0.5, 3.42, -0.55], 0.3, () => {
+        const clay = (x, y, z, a, b, c, tone, i) => p.add(ball(a, b, c, 26, (u, v, q) => 0.93 + 0.07 * Math.sin(u * 4 + i) * Math.cos(q * 3.4 + i) + 0.03 * Math.sin(v * 9 + u * 7)), [x, y, z], tone, { rough: 0.5 })
+        clay(0, 0.12, 0, 2.1, 0.5, 1.5, '#7ccf52', 1), clay(-0.1, 0.55, -0.05, 1.5, 0.8, 1.12, '#b8a89c', 2), clay(0.02, 1.2, -0.05, 0.95, 0.75, 0.78, '#cfc2b8', 3), clay(0.0, 1.72, -0.05, 0.6, 0.45, 0.54, '#fffaf4', 4)
+        for (const [i, [x, y, z]] of [[0.75, 0.75, 0.9], [-0.2, 0.7, 1.08], [1.1, 0.45, 0.82], [0.3, 1.2, 0.76], [-0.75, 1.0, 0.7], [0.92, 1.1, 0.42], [0.45, 1.62, 0.42]].entries()) p.ball(0.15, [x, y, z], holds[i % 6], { seg: 11, rough: 0.25 })
+        line(p, [[0, 2.0, 0], [0, 2.9, 0]], 0.035, bare), p.folds([[[0, 2.42, 0], [0.62, 2.62, 0.05], [0, 2.86, 0]]], [0, 0, 0], '#e2483f', { thick: 0.02, rough: 0.85 })
       })
     },
   })
@@ -936,19 +989,19 @@ export function raisePlaces() {
       k.guest(p, u(2.75), v(1.65), 0, { outfit: 'seller', say: 'It is always ten past ten in here. We are never late.' })
     },
     outside(p, k) {
-      const { w, d } = k, wall = '#f4dfb4', lean = 0.44, back = top + d * Math.tan(lean)
-      p.box([w, top, d], [0, 0, 0], wall, { b: 0.1, rough: 0.7 })
-      p.box([w + 0.12, 0.3, d + 0.12], [0, 0, 0], '#c8b8b0', { b: 0.07 })
-      p.prism([[-d / 2, top - 0.1], [d / 2, top - 0.1], [d / 2, top + 0.04], [-d / 2, back]], w, [0, 0, 0], wall, { rot: [0, -PI / 2, 0], b: 0.05, rough: 0.7 })
+      const { w, d } = k, wall = '#ffd98a', lean = 0.44, back = top + d * Math.tan(lean)
+      p.box([w, top, d], [0, 0, 0], wall, { b: 0.07, ...painted })
+      p.box([w + 0.12, 0.26, d + 0.12], [0, 0, 0], bare, { b: 0.07, ...timber })
+      p.prism([[-d / 2, top - 0.1], [d / 2, top - 0.1], [d / 2, top + 0.04], [-d / 2, back]], w, [0, 0, 0], wall, { rot: [0, -PI / 2, 0], b: 0.05, ...painted })
       // A spot on the sloping roof: x across, h up the slope, lift away from it.
       const [up, out] = [Math.cos(lean), Math.sin(lean)], mid = (top + back) / 2 + 0.04
       const on = (x, h, lift) => [x, mid + h * out + lift * up, -h * up + lift * out], flat = { rot: [lean, 0, 0] }
-      const long = d / up + 0.44, rows = 8, cols = 10
-      p.box([w + 0.36, 0.1, long], on(0, 0, -0.04), cream, { ...flat, b: 0.045 })
-      for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) p.add(tile((w + 0.4) / cols - 0.015, 0.13, long / rows + 0.09, 0.09), on(-(w + 0.4) / 2 + ((j + 0.5) * (w + 0.4)) / cols, -long / 2 + ((i + 0.5) * long) / rows, 0.04), ['#a4bcd2', '#97b0c8', '#b2c8da'][(i * 2 + j) % 3], { rot: [lean + 0.08, 0, 0], rough: 0.45 })
-      // The watch: strap, case, face and hands.
+      const long = d / up + 0.44, rows = 6
+      // Six painted boards, each one a little over the next.
+      for (let i = 0; i < rows; i++) p.box([w + 0.4, 0.16, long / rows + 0.12], on(0, -long / 2 + ((i + 0.5) * long) / rows, 0), i % 2 ? '#3f86d8' : '#4a94e4', { rot: [lean + 0.05, 0, 0], b: 0.05, ...painted })
+      // A real watch: strap, case, face and hands.
       p.at([0, 0, 0], 0, () => {
-        for (const h of [-1.95, 1.9]) p.box([1.5, 0.22, 1.25], on(0, h, 0.18), '#a85a3a', { ...flat, b: 0.09 })
+        for (const h of [-1.95, 1.9]) p.box([1.5, 0.22, 1.25], on(0, h, 0.18), '#a85a3a', { ...flat, b: 0.09, of: 'felt', rough: 0.6 })
         for (const x of [-0.6, 0.6]) for (const h of [-2.4, -2.15, -1.9, -1.65, 1.6, 1.85, 2.1, 2.35]) p.box([0.06, 0.03, 0.14], on(x, h, 0.4), '#ffe0b0', { ...flat, b: 0.012 })
         for (const x of [-0.68, 0.68]) for (const h of [-1.32, 1.32]) p.box([0.28, 0.3, 0.52], on(x, h, 0.18), steel, { ...flat, b: 0.1, rough: 0.3 })
         p.cyl([1.52, 1.46, 0.48], on(0, 0, 0.14), steel, { ...flat, seg: 48, b: 0.1, rough: 0.3 })
@@ -962,8 +1015,8 @@ export function raisePlaces() {
         p.rod([on(1.52, 0, 0.36), on(1.84, 0, 0.36)], 0.19, gold, { sides: 14, rough: 0.32 })
       })
       faces(p, w, d, k.far, (wide, front) => {
-        if (!front) { for (const x of [-1.2, 0.9]) win(p, x, 0.72, 0.85, 0.9, { lit: true }); return }
-        doorway(p, k.door, { tone: '#4a78c0', light: 0 })
+        if (!front) { for (const x of [-1.2, 0.9]) win(p, x, 0.72, 0.85, 0.9, { frame: '#e2483f', lit: true }); return }
+        doorway(p, k.door, { tone: '#3f86d8', frame: '#e2483f', light: 0 })
         showcase(p, -0.95, 0.62, 1.75, 0.92, () => { for (const [i, c] of [gold, steel, '#d08a4a'].entries()) p.at([-0.55 + i * 0.55, 0, 0.02], 0, () => watch(p, c, ['#8a4a34', '#2f3f68', '#3f7a62'][i], 1.5)) })
         awning(p, 0, 1.86, 0.02, wide - 0.1, ['#4a78c0', cream], { deep: 0.6, drop: 0.3 })
       })

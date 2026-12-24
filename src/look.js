@@ -38,7 +38,8 @@ export const wind = { value: 0 }
 export const mood = {
   sun: '#d3dcff', strength: 1.75, from: [-13, 18, 9], soft: 4, // the moon
   wall: -45, bars: [17, 25], // the wall it shines through, and how far apart the bars of the window are
-  night: [{ at: [-37, 4, -29], tone: '#ffae5c', power: 1.5, reach: 44 }], // the big lamps of the room
+  // The big lamps of the room: the nightlight, and the hall behind you, whose door is open a little.
+  night: [{ at: [-37, 4, -29], tone: '#ffae5c', power: 1.5, reach: 44 }, { at: [46, 34, 40], tone: '#ffcf96', power: 1.4, reach: 120 }],
   sky: '#6b7ab0', rim: '#80709e', floor: '#3a2e48', fill: 0.8,
   lamps: 1.6, // how strong lamps light what stands around them
   shine: 1.3, // how strong glowing things glow

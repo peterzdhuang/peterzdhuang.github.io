@@ -7,14 +7,12 @@ import { glow } from './kit.js'
 import { lamp } from './lamps.js'
 import { mood, paint } from './look.js'
 import { random, sheet } from './shapes.js'
-import { crayon, die, domino, letterBlock, lying, marble, pencil } from './things.js'
+import { crayon, die, domino, letterBlock, lying, marble, pencil, star } from './things.js'
 
 const PI = Math.PI
 const west = mood.wall, north = -58
 const white = '#f4eee0', wood = '#d9a566', red = '#e2503f', yellow = '#ffc93c', blue = '#3f78c8', green = '#5fae5a', pink = '#f49ab8', cream = '#fbf0d8'
 
-// A flat star that faces +z.
-const star = (r, k = 0.45) => [[[0, 0, 0], ...Array.from({ length: 11 }, (_, i) => [-Math.sin((i * PI) / 5) * r * (i % 2 ? k : 1), Math.cos((i * PI) / 5) * r * (i % 2 ? k : 1), 0])]]
 // Everything inside stands on the floor of the room.
 const on = (p, x, z, turn, fn, size) => p.at([x, floor, z], turn, fn, size)
 

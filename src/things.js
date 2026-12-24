@@ -2,8 +2,20 @@
 // Each one stands at the middle of the Parts it gets, unless it says otherwise.
 const PI = Math.PI
 const ink = '#2a2b38', bare = '#e2b67c', paper = '#fbf4e4', silver = '#c9ced8'
+export const thread = '#f7efdc'
 // Turned like this, a thing that stands up lies along x instead.
 export const lying = [0, 0, -PI / 2]
+
+// Stitches on height y along the four sides of a patch, a little inside its edge.
+export function sew(p, [x0, x1, z0, z1], y, { tone = thread, step = 0.36, gap = 0.12, round = 0.45 } = {}) {
+  for (const [from, to, side, along] of [[x0, x1, z0 + gap, 1], [x0, x1, z1 - gap, 1], [z0, z1, x0 + gap, 0], [z0, z1, x1 - gap, 0]]) {
+    const n = Math.max(1, Math.round((to - from - round * 2) / step))
+    for (let i = 0; i < n; i++) {
+      const v = from + round + ((i + 0.5) * (to - from - round * 2)) / n
+      p.box(along ? [step * 0.55, 0.022, 0.045] : [0.045, 0.022, step * 0.55], along ? [v, y, side] : [side, y, v], tone, { b: 0, rough: 1 })
+    }
+  }
+}
 
 // A wax crayon in its paper sleeve.
 export function crayon(p, tone, { long = 2.4, r = 0.24 } = {}) {
@@ -83,6 +95,33 @@ export function cap(p, r, h, tone) {
     const a = (i / n) * PI * 2
     p.box([0.05, h - 0.12, 0.06], [Math.cos(a) * r, 0.06, Math.sin(a) * r], tone, { b: 0.02, rough: 0.35, turn: -a })
   }
+}
+
+// A flat star that faces +z, for folds().
+export const star = (r, k = 0.45) => [[[0, 0, 0], ...Array.from({ length: 11 }, (_, i) => [-Math.sin((i * PI) / 5) * r * (i % 2 ? k : 1), Math.cos((i * PI) / 5) * r * (i % 2 ? k : 1), 0])]]
+
+// A plastic building brick, two knobs deep and `long` knobs wide.
+export function toyBrick(p, [x, y, z], tone, { long = 4, turn = 0 } = {}) {
+  p.at([x, y, z], turn, () => {
+    p.box([long * 0.42 - 0.02, 0.48, 0.82], [0, 0, 0], tone, { b: 0.03, rough: 0.26 })
+    p.studs(long * 0.42 - 0.02, 0.82, [0, 0.48, 0], tone, { step: 0.42, rough: 0.26, seg: 9 })
+  })
+}
+
+// A striped paper straw.
+export function straw(p, long, tone, r = 0.1) {
+  const n = Math.round(long * 7)
+  p.cyl([r, r, long], [0, 0, 0], paper, { seg: 12, b: 0.01, rough: 0.8 })
+  p.rod(Array.from({ length: n + 1 }, (_, i) => [Math.cos(i * 0.9) * r * 0.9, 0.04 + (i * (long - 0.08)) / n, Math.sin(i * 0.9) * r * 0.9]), r * 0.3, tone, { sides: 4, rough: 0.8 })
+}
+
+// Reading glasses, folded open, with the lenses towards +z.
+export function glasses(p, tone = '#8a3f2c') {
+  for (const s of [-1, 1]) {
+    p.ring([0.66, 0.07], [s * 0.82, 0.66, 0], tone, { seg: 26, sides: 7, rot: [PI / 2, 0, 0], rough: 0.25 })
+    p.rod([[s * 1.46, 0.86, 0], [s * 1.52, 0.86, -0.2], [s * 1.46, 0.8, -2.5], [s * 1.4, 0.4, -3.1]], 0.06, tone, { sides: 7, rough: 0.25 })
+  }
+  p.rod([[-0.2, 0.78, 0], [0, 0.92, 0], [0.2, 0.78, 0]], 0.06, tone, { sides: 7, rough: 0.25 })
 }
 
 // A boat folded from one sheet of paper. It points to +z.

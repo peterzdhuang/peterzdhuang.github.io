@@ -563,16 +563,16 @@ export class Parts {
     return this
   }
 
-  // Writes a word centred on `at`; `size` is the letter height.
+  // Writes a word centred on `at`; `size` is the letter height. With a list of colours, the letters take turns.
   text(word, size, [x, y, z], color, { fat = 0.14, gap = 0.42, ...o } = {}) {
-    const k = size / 1.4
+    const k = size / 1.4, tones = [].concat(color)
     const glyphs = [...word].map((ch) => letters[ch] ?? [0.3])
     const width = glyphs.reduce((sum, g) => sum + g[0] + gap, -gap)
     let left = -width / 2
-    for (const [w, ...strokes] of glyphs) {
+    for (const [i, [w, ...strokes]] of glyphs.entries()) {
       for (const line of strokes) {
         const s = rod(line.map(([u, v]) => [(left + u) * k, v * k, 0]), fat * k * 1.4, 6)
-        this.add(s, [x, y, z], color, { rough: 0.3, ...o })
+        this.add(s, [x, y, z], tones[i % tones.length], { rough: 0.3, ...o })
       }
       left += w + gap
     }
