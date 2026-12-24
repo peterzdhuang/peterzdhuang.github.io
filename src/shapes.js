@@ -99,6 +99,39 @@ export function cyl(r0, r1, h, seg = 16, b = 0.04) {
   return s
 }
 
+// A round shape from its outline: [radius, height] from the bottom up. Vases, lanterns, bells and small people.
+export function lathe(outline, seg = 8) {
+  const s = shape()
+  const last = outline.length - 1
+  const rows = outline.map(([r, y], k) => {
+    const [a, b] = [outline[Math.max(k - 1, 0)], outline[Math.min(k + 1, last)]]
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    const [out, up] = [(b[1] - a[1]) / l, (a[0] - b[0]) / l]
+    return Array.from({ length: seg }, (_, i) => {
+      const t = (i / seg) * TAU
+      return s.put(Math.cos(t) * r, y, Math.sin(t) * r, Math.cos(t) * out, up, Math.sin(t) * out)
+    })
+  })
+  for (let k = 0; k < last; k++) for (let i = 0; i < seg; i++) s.quad(rows[k][i], rows[k][(i + 1) % seg], rows[k + 1][(i + 1) % seg], rows[k + 1][i])
+  return s
+}
+
+// A sheet over a grid of points: rows of [x, y, z].
+export function sheet(rows) {
+  const s = shape()
+  const at = rows.map((row, k) =>
+    row.map((q, i) => {
+      const [l, r, d, u] = [row[Math.max(i - 1, 0)], row[Math.min(i + 1, row.length - 1)], rows[Math.max(k - 1, 0)][i], rows[Math.min(k + 1, rows.length - 1)][i]]
+      const [a, b] = [r.map((v, n) => v - l[n]), u.map((v, n) => v - d[n])]
+      const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+      const long = (Math.hypot(...n) || 1) * (n[1] < 0 ? -1 : 1)
+      return s.put(...q, ...n.map((v) => v / long))
+    }),
+  )
+  for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < rows[k].length - 1; i++) s.quad(at[k][i], at[k][i + 1], at[k + 1][i + 1], at[k + 1][i])
+  return s
+}
+
 // Ball around the origin. `grow(x, y, z)` can push each point in or out for lumpy things.
 export function ball(rx, ry = rx, rz = rx, seg = 14, grow) {
   const s = shape()
@@ -362,6 +395,10 @@ export class Parts {
 
   prism(points, depth, at, color, o = {}) {
     return this.add(prism(points, depth, o.b), at, color, o)
+  }
+
+  lathe(outline, at, color, o = {}) {
+    return this.add(lathe(outline, o.seg), at, color, o)
   }
 
   ring([R, r], at, color, o = {}) {

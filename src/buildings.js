@@ -1,13 +1,20 @@
 // The 11 places, the ordinary buildings between them, and the one crane that moves.
 // Each building is drawn around its own middle, with its front towards the camera (+z).
 import { Group, Mesh, MeshBasicMaterial } from 'three'
-import { paint } from './look.js'
+import { glow, spotOf } from './kit.js'
+import { lamp, screens } from './lamps.js'
+import { mood, paint } from './look.js'
 import { places } from './places.js'
 import { ball, Parts, random, tile } from './shapes.js'
-import { block, disc, floorAt } from './world.js'
+import { block, disc, floorAt, plan } from './world.js'
 
 const PI = Math.PI
 const glass = { rough: 0.05, b: 0.03 }
+// Behind some windows somebody is home, when the light of the day is going.
+const luck = random(19)
+const warm = ['#ffc874', '#ffd896', '#ffb45e']
+const behind = (tone, bright = 0.35 + luck() * 0.6) => (luck() < mood.home ? [warm[Math.floor(luck() * 3)], { ...glow(bright), b: 0.03 }] : [tone, glass])
+const neon = (k) => (mood.home ? glow(k) : {})
 const leafy = { tip: '#94ad52', rough: 1 }
 const white = '#f7ecd8', stone = '#c4b79f', gold = '#e6ab2c', iron = '#34414a', leaves = '#54753a'
 // Where the crane stands on the building site.
@@ -15,7 +22,7 @@ const crane = { x: 3.4, y: 6.1, z: -0.6 }
 
 function pane(p, x, y, z, w, h, { frame = white, tone = '#35587c', bars = true } = {}) {
   p.box([w + 0.18, h + 0.18, 0.1], [x, y - 0.09, z], frame, { b: 0.035 })
-  p.box([w, h, 0.1], [x, y, z + 0.025], tone, glass)
+  p.box([w, h, 0.1], [x, y, z + 0.025], ...behind(tone))
   if (!bars) return
   p.box([0.055, h, 0.05], [x, y, z + 0.075], frame, { b: 0.015 })
   p.box([w, 0.055, 0.05], [x, y + h / 2, z + 0.075], frame, { b: 0.015 })
@@ -159,6 +166,12 @@ const draw = {
       const nx = Math.round(w / 0.62), nz = Math.round(d / 0.62)
       for (let i = 0; i <= nx; i++) for (const s of [-1, 1]) p.box([0.07, floors * high, 0.09], [x - w / 2 + (i * w) / nx, y, z + s * (d / 2 + 0.03)], frame, { b: 0.02 })
       for (let i = 1; i < nz; i++) for (const s of [-1, 1]) p.box([0.09, floors * high, 0.07], [x + s * (w / 2 + 0.03), y, z - d / 2 + (i * d) / nz], frame, { b: 0.02 })
+      // Late work: some offices still have their lights on.
+      if (!mood.home) return
+      for (let k = 0; k < floors; k++) {
+        for (let i = 0; i < nx; i++) if (luck() < mood.home) p.box([w / nx - 0.1, high - 0.2, 0.03], [x - w / 2 + ((i + 0.5) * w) / nx, y + k * high + 0.1, z + d / 2 + 0.005], warm[i % 3], { b: 0, ...glow(0.3 + luck() * 0.5) })
+        for (let i = 0; i < nz; i++) if (luck() < mood.home) p.box([0.03, high - 0.2, d / nz - 0.1], [x + w / 2 + 0.005, y + k * high + 0.1, z - d / 2 + ((i + 0.5) * d) / nz], warm[i % 3], { b: 0, ...glow(0.3 + luck() * 0.5) })
+      }
     }
     p.box([5.5, 0.2, 4.5], [0, 0, 0], stone, { b: 0.06 })
     floorBlock(0, 0.24, -0.1, 4.9, 3.9, 1, 1.26)
@@ -170,7 +183,7 @@ const draw = {
     for (const [x, y, z] of [[2.15, 1.62, 1.2], [2.2, 1.62, 0.4], [2.15, 1.62, -0.5], [-1.75, 5.44, 0.85], [-1.75, 5.44, 0.1], [-1.7, 5.44, -0.75]])
       p.ball([0.3, 0.27, 0.32], [x, y + 0.18, z], leaves, { seg: 10, ...leafy })
     p.box([3.7, 0.2, 1.15], [0, 1.46, 2.25], orange, { b: 0.07 })
-    p.text('AMAZON', 0.62, [0, 1.72, 2.62], '#fffaf0', { fat: 0.18 })
+    p.text('AMAZON', 0.62, [0, 1.72, 2.62], '#fffaf0', { fat: 0.18, ...neon(0.8) })
     for (const x of [-1.7, 1.7]) p.cyl([0.07, 0.07, 1.36], [x, 0.14, 2.65], frame, { seg: 12 })
     for (const x of [-0.42, 0.42]) {
       p.box([0.8, 1.16, 0.08], [x, 0.24, 1.94], orange, { b: 0.03 })
@@ -199,7 +212,11 @@ const draw = {
         const r = 1.83 - t * 0.32
         return [Math.cos(a) * r, 0.7 + t * 6.3, Math.sin(a) * r]
       })
-      p.rod(pts, 0.14, ribbon, { sides: 8 })
+      p.rod(pts, 0.14, ribbon, { sides: 8, ...neon(0.7) })
+    }
+    if (mood.home) for (let k = 0; k < 11; k++) for (let i = 0; i < 9; i++) {
+      const a = i * 0.36 - 0.9, high = 0.86 + k * 0.6
+      if (luck() < mood.home * 0.8) p.box([0.42, 0.4, 0.05], [Math.sin(a) * (1.6 - high * 0.046), high, Math.cos(a) * (1.6 - high * 0.046)], warm[i % 3], { b: 0, turn: a, ...glow(0.3 + luck() * 0.5) })
     }
     p.cyl([1.44, 1.32, 0.26], [0, 7.2, 0], pale, { seg: 40, b: 0.08 })
     p.cyl([0.95, 0.85, 0.36], [0, 7.45, 0], navy, { seg: 32, rough: 0.05 })
@@ -554,7 +571,11 @@ function flats(p, w, d, floors, kind) {
   p.box([w, floors * high + 0.08, d], [0, base, 0], wall, { b: 0.05 })
   p.box([w + 0.14, 0.12, d + 0.14], [0, base - 0.06, 0], trim, { b: 0.035 })
   // Shop window, door and awning.
-  p.box([w - 1.3, 0.8, 0.08], [-0.45, 0.32, d / 2 - 0.02], '#2f4a63', glass)
+  p.box([w - 1.3, 0.8, 0.08], [-0.45, 0.32, d / 2 - 0.02], ...(mood.home ? ['#ffd08a', { ...glow(0.9), b: 0.03 }] : ['#2f4a63', glass]))
+  if (mood.home) {
+    const at = spotOf(p, -0.45, 0.9, d / 2 + 0.7)
+    lamp(at.x, at.y, at.z, { power: 0.9, reach: 3, size: 0 })
+  }
   p.box([0.6, 1, 0.08], [w / 2 - 0.5, 0.2, d / 2 - 0.02], awning, { b: 0.03 })
   const n = Math.round((w - 0.3) / 0.3)
   for (let i = 0; i < n; i++) p.box([(w - 0.3) / n, 0.07, 0.5], [-w / 2 + 0.15 + ((i + 0.5) * (w - 0.3)) / n, base - 0.22, d / 2 + 0.2], i % 2 ? white : awning, { rot: [0.35, 0, 0], b: 0.02 })
@@ -563,7 +584,7 @@ function flats(p, w, d, floors, kind) {
     for (let k = 0; k < floors; k++)
       for (let i = 0; i < n; i++) {
         const [x, y] = [-wide / 2 + ((i + 0.5) * wide) / n, base + k * high + 0.28]
-        p.box([0.5, 0.66, 0.06], [x, y, off], '#35506a', glass)
+        p.box([0.5, 0.66, 0.06], [x, y, off], ...behind('#35506a'))
         p.box([0.62, 0.09, 0.14], [x, y - 0.09, off], trim, { b: 0 })
         p.box([0.62, 0.08, 0.1], [x, y + 0.66, off], trim, { b: 0 })
       }
@@ -600,8 +621,10 @@ const others = [
   [[18.6, -19.3, 3.6, 2.6, 4, 5], [23.6, -18.9, 3, 3.2, 5, 0]],
 ]
 
-export function build(scene) {
-  const material = paint()
+// skip: places that stand elsewhere or not at all.
+export function build(scene, skip = []) {
+  const material = paint({ veil: plan.market ? 1 : 0 })
+  if (plan.market) others[0].push([-7.5, 12.55, 3.4, 3.8, 1, 2])
   const add = (fn, parent = scene) => {
     const p = new Parts()
     fn(p)
@@ -610,15 +633,17 @@ export function build(scene) {
     parent.add(mesh)
     return mesh
   }
+  const solid = (x, z, w, d) => (block(x, z, w, d), screens.push({ x, z, w: w / 2, d: d / 2 }))
   const shapes = places.map(({ id, at: [x, z], size: [w, , d] }) => {
-    block(x, z, w, d)
+    if (skip.includes(id)) return
+    solid(x, z, w, d)
     return add((p) => p.at([x, 0, z], 0, () => draw[id](p)))
   })
   for (const row of others)
     add((p) => {
       for (const [x, z, w, d, floors, kind] of row) {
         p.at([x, 0, z], 0, () => flats(p, w, d, floors, kind))
-        block(x, z, w + 0.1, d + 0.1)
+        solid(x, z, w + 0.1, d + 0.1)
       }
     })
 
@@ -637,7 +662,10 @@ export function build(scene) {
   let time = 0
   return {
     // Which place this ray hits first, if any.
-    hit: (ray) => places[shapes.indexOf(ray.intersectObjects(shapes)[0]?.object)],
+    hit(ray) {
+      const [first] = ray.intersectObjects(shapes.filter(Boolean))
+      return first && places[shapes.indexOf(first.object)]
+    },
     // Marks the spot you clicked.
     flag(spot) {
       flag.position.set(spot.x, floorAt(spot.x, spot.z), spot.z)

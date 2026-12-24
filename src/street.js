@@ -1,10 +1,11 @@
 // Street life: trees, lamps, traffic lights, benches, parked cars, and the cars that drive around the blocks.
 // Each thing is one shape drawn many times.
 import { Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three'
+import { lamp as shineAt } from './lamps.js'
 import { paint } from './look.js'
 import { places } from './places.js'
 import { ball, Parts, random } from './shapes.js'
-import { block, body, curb, disc, half, lane, river, streets, toSolid } from './world.js'
+import { block, body, curb, disc, half, inMarket, lane, plan, river, streets, toSolid } from './world.js'
 
 const PI = Math.PI
 const r = random(42)
@@ -50,7 +51,7 @@ const lamp = make((p) => {
   p.cyl([0.05, 0.04, 2.3], [0, 0.1, 0], iron, { seg: 6 })
   p.rod([[0, 2.35, 0], [0, 2.6, 0.12], [0, 2.62, 0.5]], 0.04, iron, { sides: 5 })
   p.cyl([0.17, 0.1, 0.13], [0, 2.5, 0.52], iron, { seg: 8 })
-  p.ball(0.12, [0, 2.49, 0.52], '#fff2c4', { seg: 7 })
+  p.ball(0.12, [0, 2.49, 0.52], '#fff2c4', { seg: 7, rough: 4 })
 })
 const signal = make((p) => {
   p.cyl([0.05, 0.05, 1.7], [0, 0, 0], '#34414a', { seg: 8 })
@@ -73,7 +74,7 @@ function wheels(p, z) {
   for (const x of [-0.42, 0.42]) for (const s of [-1, 1]) p.cyl([0.19, 0.19, 0.14], [x + 0.07, 0.19, s * z], '#22242a', { seg: 10, rot: [0, 0, PI / 2] })
 }
 const lampsOn = (p, z) => {
-  for (const x of [-0.3, 0.3]) p.box([0.18, 0.1, 0.06], [x, 0.34, z], '#fff3cf', { b: 0.02 }), p.box([0.18, 0.09, 0.06], [x, 0.36, -z], '#8d1f16', { b: 0.02 })
+  for (const x of [-0.3, 0.3]) p.box([0.18, 0.1, 0.06], [x, 0.34, z], '#fff3cf', { b: 0.02, rough: 3 }), p.box([0.18, 0.09, 0.06], [x, 0.36, -z], '#8d1f16', { b: 0.02, rough: 3 })
 }
 const along = { rot: [0, -PI / 2, 0] }
 const car = make((p) => {
@@ -123,13 +124,19 @@ function lap([x0, x1, z0, z1]) {
 
 export function street(scene) {
   const round = [], tall = [], low = [], lamps = [], signals = [], benches = [], hydrants = []
-  const tree = (x, z, s = 0.95 + r() * 0.2) => {
+  const tree = (x, z, s = 0.95 + r() * 0.2, free = !inMarket(x, z)) => {
     // Never between you and a door.
-    if (toSolid(x, z) < 0.5 || places.some(({ door: [u, v] }) => Math.abs(x - u) < 1.3 && z > v && z < v + 4)) return
+    if (!free || toSolid(x, z) < 0.5 || places.some(({ door: [u, v] }) => Math.abs(x - u) < 1.3 && z > v && z < v + 4)) return
     disc(x, z, 0.15)
     ;(r() < 0.3 ? tall : round).push({ x, z, s, turn: r() * 6, tint: pick(['#fff', '#fff', '#f0ffd8', '#ffe3a6', '#e2f2c8']) })
   }
-  const light = (x, z, turn) => (disc(x, z, 0.12), lamps.push({ x, z, turn }))
+  const light = (x, z, turn) => {
+    if (inMarket(x, z)) return
+    disc(x, z, 0.12)
+    lamps.push({ x, z, turn })
+    shineAt(x + Math.sin(turn) * 0.52, 2.45, z + Math.cos(turn) * 0.52, { power: 1.2, reach: 4.6, size: 0.16 })
+  }
+  if (plan.market) for (const [x, z] of [[-8.9, 9.2], [-3.2, 7.75], [-11.9, 9.5]]) tree(x, z, 0.95, true)
 
   // Trees and lamps take turns along the curbs, and stay away from doors, crossings and the river.
   const side = lane + 0.3
@@ -180,9 +187,10 @@ export function street(scene) {
 
   // Traffic: a few cars on each lap, plus some parked where the roads leave the model.
   const { across: [north, middle, south], down: [west, mid, east] } = streets
-  const laps = [[west, mid, north, middle], [west, mid, middle, south], [mid, east, north, middle], [mid, east, middle, south]].map(lap)
+  // No car drives through the market.
+  const laps = (plan.market ? [[west, mid, north, south], [mid, east, north, south]] : [[west, mid, north, middle], [west, mid, middle, south], [mid, east, north, middle], [mid, east, middle, south]]).map(lap)
   // Where each car starts on its lap: never in a turn or on a crosswalk. When the opening ends, all of them drive straight.
-  const starts = [[29.6, 35.4, 45.4], [45.4, 19.75, 33], [7, 16, 42, 60], [9, 29.7, 54, 66]]
+  const starts = plan.market ? [[6, 17, 33, 50, 62], [11, 27, 46, 63, 74]] : [[29.6, 35.4, 45.4], [45.4, 19.75, 33], [7, 16, 42, 60], [9, 29.7, 54, 66]]
   const cars = laps.flatMap((lap, k) =>
     starts[k].map((gone, i) => ({ lap, gone, v: 2.6, x: 0, z: 0, turn: 0, tint: paintJobs[(k * 3 + i) % 8], big: (k + i) % 4 === 3 })),
   )

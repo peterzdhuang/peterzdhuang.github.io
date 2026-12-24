@@ -15,8 +15,19 @@ const rows = [[-21, -11.35], [-8.35, 2.35], [5.35, 16.05]]
 export const blocks = rows.flatMap((r) => columns.map((c) => [...c, ...r]))
 export const edges = [[28.75, 30, -21, 19.05], [-30, 11.5, 19.05, 21], [16.5, 30, 19.05, 21]]
 
+// The prototypes turn one stretch of the middle street and the yard behind it into a market without cars: [west, east, north, south].
+export const plan = { market: null }
+export const inMarket = (x, z, more = 0) => plan.market && x > plan.market[0] - more && x < plan.market[1] + more && z > plan.market[2] - more && z < plan.market[3] + more
+
+// Raised floors and stairs: each says how high the ground is at x, z, or nothing.
+export const decks = []
+
 // Roads lie a little lower than the sidewalks.
 export function floorAt(x, z) {
+  for (const deck of decks) {
+    const y = deck(x, z)
+    if (y !== undefined) return y
+  }
   const road = Math.min(...streets.across.map((c) => Math.abs(z - c)), z < 19 ? Math.min(...streets.down.map((c) => Math.abs(x - c))) : 9)
   return -curb * Math.min(1, Math.max(0, (lane - road) / 0.2 + 0.5))
 }

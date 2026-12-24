@@ -1,10 +1,10 @@
 // What the city stands on: roads, sidewalks, lawns and the river, all on a thick wooden board on a table.
 import { Mesh } from 'three'
-import { paint } from './look.js'
+import { mood, paint } from './look.js'
 import { Parts, random } from './shapes.js'
-import { blocks, curb, edges, half, lane, river, streets, walk } from './world.js'
+import { blocks, curb, edges, half, lane, plan, river, streets, walk } from './world.js'
 
-const asphalt = '#565863', concrete = '#d8cdb8', line = '#fbf3df', grass = '#86a04a', stone = '#c4b79f'
+const line = '#fbf3df', grass = '#86a04a', stone = '#c4b79f'
 const paving = { rough: 0.9, b: 0.03 }
 const flock = { rough: 1, b: 0.03 }
 const [quayWest, quayEast] = [river.x - river.half, river.x + river.half]
@@ -29,6 +29,7 @@ function roads(p) {
 }
 
 function land(p) {
+  const { asphalt, concrete } = mood
   // The soil you see along the cut edge of the model, the road on top of it, and the city blocks on the road.
   for (const [x0, x1] of [[-half.x, quayWest], [quayEast, half.x]]) {
     const [x, w] = [(x0 + x1) / 2, x1 - x0]
@@ -50,7 +51,7 @@ function land(p) {
   plot(p, [7.4, 11, 6.1, 14.7], grass)
   plot(p, [2.8, 11, -20.6, -18.2], grass)
   plot(p, [17.1, 25.1, -20.6, -18.4], grass)
-  plot(p, [-13.6, -1.4, 6, 9.6], grass)
+  if (!plan.market) plot(p, [-13.6, -1.4, 6, 9.6], grass)
   plot(p, [-29.4, -17.9, 6, 9.4], grass)
   plot(p, [17.1, 25.1, 6, 8.8], grass)
   plot(p, [2.8, 11, -7.7, -4.2], grass)
@@ -143,5 +144,5 @@ export function ground(scene) {
   add((p) => (land(p), water(p), tools(p)), paint())
   const wide = [half.x * 2 + 1.4, half.z * 2 + 1.4]
   add((p) => p.slab([wide[0], -1.2 - table, wide[1], 0.6], [0, table, 0], '#4a2f1f', { b: 0.16, rough: 0.5 }), paint({ wood: 1.3 }))
-  add((p) => p.mark(260, 260, [0, table, 0], '#33424b', { rough: 0.5 }), paint({ wood: 7 }))
+  add((p) => p.mark(260, 260, [0, table, 0], mood.table, { rough: 0.5 }), paint({ wood: 7 }))
 }

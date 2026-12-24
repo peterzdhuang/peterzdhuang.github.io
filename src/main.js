@@ -176,7 +176,10 @@ function start() {
 }
 
 try {
-  start()
+  // Three prototypes of the next look: ?proto=a, b or c.
+  const kind = new URLSearchParams(location.search).get('proto')
+  if (['a', 'b', 'c'].includes(kind)) (await import('./proto.js')).start(kind)
+  else start()
 } catch (error) {
   // No WebGL: the plain page has the same facts.
   console.warn(error)

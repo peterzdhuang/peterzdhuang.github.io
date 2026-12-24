@@ -1,5 +1,6 @@
 // The look: a hand-painted scale model in warm, low sun, seen through a tilt-shift lens with one thin sharp slice.
 import {
+  AdditiveBlending,
   BackSide,
   BufferAttribute,
   BufferGeometry,
@@ -10,6 +11,8 @@ import {
   DirectionalLight,
   Group,
   HalfFloatType,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
@@ -21,14 +24,40 @@ import {
   ShaderMaterial,
   SphereGeometry,
   SRGBColorSpace,
+  UnsignedByteType,
   Vector2,
   Vector3,
   Vector4,
   WebGLRenderTarget,
 } from 'three'
 import { random } from './shapes.js'
+import { half } from './world.js'
 
 export const wind = { value: 0 }
+
+// The light the city stands in. These are the values of the live site. A prototype changes them before anything is built.
+export const mood = {
+  sun: '#ffe4bd', strength: 3.5, from: [21, 20, 11.5], soft: 3,
+  sky: '#a9c8ef', rim: '#ffe9cc', floor: '#8a6a4c', fill: 0.62,
+  lamps: 0, // how strong lamps light what stands around them
+  shine: 0, // how strong glowing things glow
+  halo: 0, // the round spot of light around each lamp
+  home: 0, // how many windows are lit
+  dark: [0.2, 0.13, 0.12], // what contact shade fades to
+  low: [1.02, 1, 0.97], high: [1.02, 1, 0.97], // the tint of the darks and of the lights
+  rich: 1.05, corner: 0.75, curve: 0.4, bloom: 0.09, spark: [0.6, 1.1], reach: 0.019,
+  table: '#33424b', asphalt: '#565863', concrete: '#d8cdb8',
+}
+
+// Lamp light for every surface comes from two small maps of the ground, so a hundred lamps cost the same as one (see lamps.js).
+const none = new DataTexture(new Uint8Array(4), 1, 1)
+none.needsUpdate = true
+export const lampLight = { map: { value: none }, aim: { value: none } }
+// Where the walker is, as the camera sees it, and how wide the things in front of the walker open up.
+export const hero = { value: new Vector4(0, 0, -1, 0) }
+// The room you are in (west, east, north, south), and how much lamp light is left outside of it.
+export const stage = { value: new Vector4(-99, 99, -99, 99) }, hush = { value: 1 }
+const spill = (at) => `mix(hush, 1.0, step(stage.x, ${at}.x) * step(${at}.x, stage.y) * step(stage.z, ${at}.z) * step(${at}.z, stage.w))`
 
 // Brush marks for every surface: red = big blotches, green = middle ones, blue = fine flock, alpha = long wood streaks.
 const marks = (() => {
@@ -59,22 +88,51 @@ const marks = (() => {
 })()
 
 // Matte model paint for everything built from Parts. The colour's fourth number says what a surface is:
-// under 0.1 glass or water, about 0.9 paving slabs, 1 flock (lawns and leaves), anything else plain paint.
+// under 0.1 glass or water, about 0.9 paving slabs, 1 flock (lawns and leaves), above 1 something that glows, anything else plain paint.
 // `sway` lets leaves move in the wind, `wood` draws long streaks and planks of that width.
-export function paint({ sway = 0, wood = 0, ...options } = {}) {
+// `melt` holds the height above which the thing is gone, `veil` opens it around the walker behind it (1 is a wide hole), `pose` moves limbs (see people.js).
+export function paint({ sway = 0, wood = 0, melt, veil = 0, pose = {}, ...options } = {}) {
   const m = new MeshStandardMaterial({ vertexColors: true, ...options })
+  const { lamps, shine } = mood
   m.onBeforeCompile = (s) => {
-    s.uniforms.marks = marks
-    s.uniforms.wind = wind
-    s.vertexShader = `uniform float wind;\nvarying vec3 spot;\n${s.vertexShader}`.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-      spot = position;
-      ${sway ? `vec2 root = instanceMatrix[3].xz;
-      float gust = sin(wind * 1.4 + root.x * 0.5 + root.y * 0.7) + 0.5 * sin(wind * 2.9 + root.x * 1.7);
-      transformed.xz += vec2(gust, gust * 0.4) * ${sway.toFixed(4)} * position.y * position.y;` : ''}`,
-    )
-    s.fragmentShader = `uniform sampler2D marks;\nvarying vec3 spot;\n${s.fragmentShader}`
+    Object.assign(s.uniforms, { marks, wind, hero, stage, hush, lampMap: lampLight.map, lampAim: lampLight.aim })
+    if (melt) s.uniforms.melt = melt
+    s.vertexShader = `uniform float wind;\nvarying vec3 spot, place;\n${pose.pars ?? ''}\n${s.vertexShader}`
+      .replace('#include <color_vertex>', `#include <color_vertex>\n${pose.color ?? ''}`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${pose.normal ?? ''}`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        spot = position;
+        ${pose.vertex ?? ''}
+        ${sway ? `vec2 root = instanceMatrix[3].xz;
+        float gust = sin(wind * 1.4 + root.x * 0.5 + root.y * 0.7) + 0.5 * sin(wind * 2.9 + root.x * 1.7);
+        transformed.xz += vec2(gust, gust * 0.4) * ${sway.toFixed(4)} * position.y * position.y;` : ''}`,
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vec4 there = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          there = instanceMatrix * there;
+        #endif
+        place = (modelMatrix * there).xyz;`,
+      )
+    s.fragmentShader = `uniform sampler2D marks, lampMap, lampAim;
+      uniform vec4 hero, stage;
+      uniform float hush;
+      ${melt ? 'uniform float melt;' : ''}
+      varying vec3 spot, place;
+      float fizz() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+      ${s.fragmentShader}`
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        ${melt ? 'if (place.y > melt + fizz() * 0.6) discard;' : ''}
+        ${veil ? `vec3 ray = normalize(hero.xyz);
+        float along = dot(-vViewPosition, ray), wide = hero.w * ${veil.toFixed(2)};
+        if (along < length(hero.xyz) - 1.0 && fizz() > smoothstep(wide * 0.8, wide * 0.92, length(-vViewPosition - ray * along))) discard;` : ''}`,
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -84,7 +142,7 @@ export function paint({ sway = 0, wood = 0, ...options } = {}) {
         diffuseColor.rgb *= 0.72 + streak * 0.5 + (texture2D(marks, vec2(0.3, floor(q.y / ${wood.toFixed(1)}) * 0.23)).g - 0.5) * 0.35;
         diffuseColor.rgb *= smoothstep(0.0, 0.05, abs(fract(q.y / ${wood.toFixed(1)}) - 0.5) * -1.0 + 0.5) * 0.6 + 0.4;` : `
         vec4 big = texture2D(marks, q * 0.07), small = texture2D(marks, q * 0.45);
-        float flock = step(0.97, vColor.a);
+        float flock = step(0.97, vColor.a) * step(vColor.a, 1.03);
         diffuseColor.rgb *= 1.0 + (big.r - 0.5) * mix(0.16, 0.4, flock) + (small.g - 0.5) * mix(0.1, 0.35, flock) + (small.b - 0.5) * flock * 0.55;
         // Joints between the slabs of a sidewalk.
         if (abs(vColor.a - 0.9) < 0.015 && side.y > 0.6) {
@@ -95,9 +153,21 @@ export function paint({ sway = 0, wood = 0, ...options } = {}) {
         }`}`,
       )
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.3, 1.0, smoothstep(0.02, 0.5, vColor.a));')
+      .replace(
+        '#include <emissivemap_fragment>',
+        lamps || shine
+          ? `vec3 facing = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+        // A wall gets the light of the air in front of it, not of what is behind it.
+        vec2 plan = (place.xz + facing.xz * 0.3) / vec2(${(half.x * 2).toFixed(1)}, ${(half.z * 2).toFixed(1)}) + 0.5;
+        vec3 aim = texture2D(lampAim, plan).xyz;
+        float over = max(place.y - aim.y, 0.0);
+        float lit = smoothstep(-0.45, 1.0, dot(facing, normalize(vec3(aim.x, aim.y - place.y + 0.001, aim.z)))) * exp(-over * over);
+        totalEmissiveRadiance += diffuseColor.rgb * (texture2D(lampMap, plan).rgb * lit * ${lamps.toFixed(2)} + max(vColor.a - 1.03, 0.0) * ${shine.toFixed(2)}) * ${spill('place')};`
+          : '',
+      )
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= smoothstep(0.98, 0.3, roughnessFactor) * 0.8 + 0.1;')
   }
-  m.customProgramCacheKey = () => `paint${sway}${wood}`
+  m.customProgramCacheKey = () => `paint${sway}${wood}${!!melt}${veil}${!!pose.vertex}`
   return m
 }
 
@@ -105,7 +175,7 @@ export function paint({ sway = 0, wood = 0, ...options } = {}) {
 export function studio(renderer) {
   const scene = new Scene()
   const dome = new SphereGeometry(20, 32, 16)
-  const sky = new Color('#a9c8ef'), rim = new Color('#ffe9cc'), floor = new Color('#8a6a4c')
+  const sky = new Color(mood.sky), rim = new Color(mood.rim), floor = new Color(mood.floor)
   const p = dome.attributes.position
   const c = new Color()
   const colors = new Float32Array(p.count * 3)
@@ -121,19 +191,18 @@ export function studio(renderer) {
   return texture
 }
 
-// One low sun from the front right, so fronts are lit and long shadows fall back over the streets.
-// Its shadow box fits the ground you can see, so a small shadow map stays sharp.
-const from = new Vector3(21, 20, 11.5)
-const across = new Vector3(0, 1, 0).cross(from).normalize()
-const upward = from.clone().normalize().cross(across)
-
+// One low sun. Its shadow box fits the ground you can see, so a small shadow map stays sharp.
 export function lights(texels) {
-  const sun = new DirectionalLight('#ffe4bd', 3.5)
+  const from = new Vector3(...mood.from)
+  const across = new Vector3(0, 1, 0).cross(from).normalize()
+  const upward = from.clone().normalize().cross(across)
+  const sun = new DirectionalLight(mood.sun, mood.strength)
   sun.castShadow = true
   sun.shadow.mapSize.set(texels, texels)
-  sun.shadow.radius = 3
+  sun.shadow.radius = mood.soft
   sun.shadow.normalBias = 0.04
-  const box = Object.assign(sun.shadow.camera, { near: 1, far: 90 })
+  const box = Object.assign(sun.shadow.camera, { near: 1, far: 110 })
+  box.layers.enable(1) // for things that are out of sight, but still throw a shadow
   const all = new Group()
   all.add(sun, sun.target)
   // corners: where the four corners of the picture touch the ground, measured from the spot the camera looks at.
@@ -154,6 +223,7 @@ export function lights(texels) {
   return all
 }
 
+const vec = (v) => `vec3(${v.map((n) => n.toFixed(3))})`
 const quad = new BufferGeometry()
 quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
 
@@ -163,13 +233,15 @@ export class Lens {
   constructor(renderer, { spots = 34, touches = 12, samples = 4 } = {}) {
     this.renderer = renderer
     const target = (o) => new WebGLRenderTarget(1, 1, { depthBuffer: false, ...o })
-    this.sharp = target({ depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1) })
-    this.sharp.texture.colorSpace = SRGBColorSpace
+    // With lamps on, dots may be brighter than white.
+    this.sharp = target({ depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1), type: mood.shine ? HalfFloatType : UnsignedByteType })
+    if (!mood.shine) this.sharp.texture.colorSpace = SRGBColorSpace
     this.shade = target()
     this.small = target({ type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
     this.soft = target({ type: HalfFloatType })
     this.even = target({ type: HalfFloatType })
     this.glow = target({ type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
+    this.flare = target({ type: HalfFloatType })
 
     this.shared = {
       depth: { value: this.sharp.depthTexture },
@@ -179,6 +251,9 @@ export class Lens {
       soft: { value: this.soft.texture },
       even: { value: this.even.texture },
       glow: { value: this.glow.texture },
+      flare: { value: this.flare.texture },
+      view: { value: null }, // the camera's two matrices, for the lamp spots
+      lens: { value: null },
       eye: { value: new Vector4() }, // near, far, and half the width and height of the view one step away
       mid: { value: new Vector2() }, // how far the middle of the view is shifted
       slice: { value: new Vector4() }, // which way the sharp slice faces, and how far off it is
@@ -193,7 +268,7 @@ export class Lens {
         depthWrite: false,
         vertexShader: 'varying vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: `varying vec2 at;
-          uniform sampler2D depth, sharp, shade, small, soft, even, glow;
+          uniform sampler2D depth, sharp, shade, small, soft, even, glow, flare;
           uniform vec4 eye, slice;
           uniform vec3 zone;
           uniform vec2 mid, dot1, reach;
@@ -214,7 +289,7 @@ export class Lens {
             vec2 o = dot1 * 1.5;
             return 0.25 * (texture2D(shade, uv + o).r + texture2D(shade, uv - o).r + texture2D(shade, uv + vec2(o.x, -o.y)).r + texture2D(shade, uv + vec2(-o.x, o.y)).r);
           }
-          vec3 darken(vec3 c, float t) { return c * mix(vec3(0.2, 0.13, 0.12), vec3(1.0), t); }
+          vec3 darken(vec3 c, float t) { return c * mix(${vec(mood.dark)}, vec3(1.0), t); }
           ${fragmentShader}`,
       })
 
@@ -235,7 +310,7 @@ export class Lens {
     }`)
 
     this.shrink = pass(`void main() {
-      gl_FragColor = vec4(darken(texture2D(sharp, at).rgb, touch(at)), blur(at));
+      gl_FragColor = vec4(min(darken(texture2D(sharp, at).rgb, touch(at)), 6.0), blur(at));
     }`)
 
     // A round spot of samples from the middle out. Something behind never smears over something in front of it.
@@ -277,7 +352,7 @@ export class Lens {
 
     this.shine = pass(`void main() {
       vec3 c = texture2D(soft, at).rgb;
-      gl_FragColor = vec4(c * smoothstep(0.6, 1.1, max(c.r, max(c.g, c.b))), 1.0);
+      gl_FragColor = vec4(c * smoothstep(${mood.spark[0].toFixed(2)}, ${mood.spark[1].toFixed(2)}, max(c.r, max(c.g, c.b))), 1.0);
     }`)
 
     this.finish = pass(`void main() {
@@ -285,16 +360,69 @@ export class Lens {
       vec4 s = 0.25 * (texture2D(even, at + o) + texture2D(even, at - o) + texture2D(even, at + vec2(o.x, -o.y)) + texture2D(even, at + vec2(-o.x, o.y)));
       vec3 c = darken(texture2D(sharp, at).rgb, touch(at));
       c = mix(c, s.rgb, max(smoothstep(0.01, 0.12, abs(blur(at))), s.a));
-      c += (textureLod(glow, at, 1.0).rgb + textureLod(glow, at, 2.5).rgb + textureLod(glow, at, 4.0).rgb) * 0.09;
-      // A photo's touch: richer colour, warm light, soft dark corners, deep darks.
-      c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.05), 0.0) * vec3(1.02, 1.0, 0.97);
+      c += (textureLod(glow, at, 1.0).rgb + textureLod(glow, at, 2.5).rgb + textureLod(glow, at, 4.0).rgb) * ${mood.bloom.toFixed(3)};
+      ${mood.shine ? `c += texture2D(flare, at).rgb;
+      // Very bright dots fade to white softly. Everything else keeps its colour.
+      float peak = max(c.r, max(c.g, c.b));
+      if (peak > 0.7) {
+        float fit = 1.0 - 0.09 / (peak - 0.4);
+        c = mix(vec3(fit), c * fit / peak, 1.0 / (0.12 * (peak - fit) + 1.0));
+      }` : ''}
+      // A photo's touch: richer colour, tinted light and shade, soft dark corners, deep darks.
+      float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = max(mix(vec3(light), c, ${mood.rich.toFixed(2)}), 0.0) * mix(${vec(mood.low)}, ${vec(mood.high)}, smoothstep(0.0, 0.5, light));
       vec2 q = at - 0.5;
-      c *= 1.0 - smoothstep(0.12, 0.62, dot(q, q)) * 0.75;
+      c *= 1.0 - smoothstep(0.12, 0.62, dot(q, q)) * ${mood.corner.toFixed(2)};
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
       vec3 g = clamp(gl_FragColor.rgb, 0.0, 1.0);
-      gl_FragColor.rgb = mix(g, g * g * (3.0 - 2.0 * g), 0.4);
+      gl_FragColor.rgb = mix(g, g * g * (3.0 - 2.0 * g), ${mood.curve.toFixed(2)});
     }`)
+
+    // Each lamp is one round spot: a soft halo when it is sharp, a wide even disc when it is out of focus.
+    // A lamp behind something stays dark.
+    this.spots = new ShaderMaterial({
+      uniforms: { ...this.shared, stage, hush },
+      blending: AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: `attribute vec4 lampAt;
+        attribute vec3 tone;
+        uniform sampler2D depth;
+        uniform mat4 view, lens;
+        uniform float hush;
+        uniform vec4 eye, slice, stage;
+        uniform vec3 zone;
+        uniform vec2 reach;
+        varying vec2 at;
+        varying vec4 c;
+        void main() {
+          vec4 p = view * vec4(lampAt.xyz, 1.0), q = lens * p;
+          vec2 middle = q.xy / q.w;
+          float off = dot(p.xyz, slice.xyz) - slice.w;
+          float far = min(max(abs(off) - zone.x, 0.0) / (off > 0.0 ? zone.y : zone.z), 1.0);
+          float seen = 0.0;
+          for (int i = 0; i < 5; i++) {
+            vec2 o = i == 0 ? vec2(0.0) : vec2(cos(float(i) * 1.571), sin(float(i) * 1.571)) * reach * 0.18;
+            float z = eye.x * eye.y / (eye.y - texture2D(depth, middle * 0.5 + 0.5 + o).r * (eye.y - eye.x));
+            seen += step(-p.z - 0.45, z) * 0.2;
+          }
+          float close = lampAt.w * 4.5 / (-p.z * 2.0 * eye.w), wide = far * reach.y * 1.05;
+          float size = max(close * (1.0 - far * 0.6), wide);
+          c.a = smoothstep(0.75, 1.3, wide / close);
+          c.rgb = tone * seen * mix(0.5, clamp(0.55 * close / size, 0.05, 0.5), c.a) * ${spill('lampAt')};
+          at = position.xy;
+          gl_Position = seen > 0.0 ? vec4(middle + position.xy * size * vec2(reach.x / reach.y, 1.0) * 2.0, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+        }`,
+      fragmentShader: `varying vec2 at;
+        varying vec4 c;
+        void main() {
+          float d = length(at);
+          float halo = exp(-d * d * 6.0) * smoothstep(1.0, 0.6, d), disc = smoothstep(1.0, 0.88, d) * (0.75 + 0.25 * smoothstep(0.4, 0.95, d));
+          gl_FragColor = vec4(c.rgb * mix(halo, disc, c.a), 1.0);
+        }`,
+    })
+    this.lampScene = new Scene()
 
     this.mesh = new Mesh(quad)
     this.mesh.frustumCulled = false
@@ -303,14 +431,27 @@ export class Lens {
     this.camera = new Camera()
   }
 
+  // lamps: {x, y, z, size, tone}
+  halos(lamps) {
+    const g = new InstancedBufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
+    g.setIndex([0, 1, 2, 0, 2, 3])
+    g.setAttribute('lampAt', new InstancedBufferAttribute(new Float32Array(lamps.flatMap(({ x, y, z, size }) => [x, y, z, size])), 4))
+    g.setAttribute('tone', new InstancedBufferAttribute(new Float32Array(lamps.flatMap(({ tone }) => new Color(tone).multiplyScalar(mood.halo).toArray())), 3))
+    g.instanceCount = lamps.length
+    const mesh = new Mesh(g, this.spots)
+    mesh.frustumCulled = false
+    this.lampScene.add(mesh)
+    return mesh
+  }
+
   setSize(w, h) {
     this.sharp.setSize(w, h)
     const [u, v] = [Math.ceil(w / 2), Math.ceil(h / 2)]
-    for (const t of [this.shade, this.small, this.soft, this.even]) t.setSize(u, v)
+    for (const t of [this.shade, this.small, this.soft, this.even, this.flare]) t.setSize(u, v)
     this.glow.setSize(Math.ceil(w / 8), Math.ceil(h / 8))
     this.shared.dot1.value.set(1 / w, 1 / h)
-    const wide = 0.019
-    this.shared.reach.value.set((wide * h) / w, wide)
+    this.shared.reach.value.set((mood.reach * h) / w, mood.reach)
   }
 
   draw(material, target) {
@@ -327,7 +468,8 @@ export class Lens {
     this.shared.eye.value.set(camera.near, camera.far, 1 / m[0], 1 / m[5])
     this.shared.mid.value.set(m[8], m[9])
     this.shared.zone.value.copy(zone)
-    const face = camera.getWorldDirection(new Vector3()).lerp(new Vector3(0, 0, -1), 0.6).normalize()
+    const face = camera.getWorldDirection(new Vector3())
+    face.lerp(face.clone().setY(0).normalize(), 0.6).normalize()
     const n = face.transformDirection(camera.matrixWorldInverse)
     this.shared.slice.value.set(n.x, n.y, n.z, n.dot(focus.clone().applyMatrix4(camera.matrixWorldInverse)))
     this.draw(this.contact, this.shade)
@@ -335,6 +477,12 @@ export class Lens {
     this.draw(this.smear, this.soft)
     this.draw(this.settle, this.even)
     this.draw(this.shine, this.glow)
+    if (mood.halo) {
+      this.shared.view.value = camera.matrixWorldInverse
+      this.shared.lens.value = camera.projectionMatrix
+      this.renderer.setRenderTarget(this.flare)
+      this.renderer.render(this.lampScene, this.camera)
+    }
     this.draw(this.finish, null)
   }
 }
