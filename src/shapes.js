@@ -7,6 +7,9 @@ const TAU = Math.PI * 2
 export const phone = !!globalThis.screen && Math.min(screen.width, screen.height) < 600
 const few = (n) => (phone && n > 8 ? Math.max(8, Math.round(n * 0.62)) : n)
 
+// What a thing is made of. paint() in look.js draws each of them its own way.
+const stuff = { plastic: 0, painted: 1, wood: 2, felt: 3, card: 4, tin: 5, mat: 6, bricks: 7, blocks: 8, up: 9, deep: 10 }
+
 // Same numbers on every visit, so the town never changes between loads.
 export function random(seed) {
   let s = seed >>> 0
@@ -147,15 +150,15 @@ export function lathe(outline, seg = 8) {
   return s
 }
 
-// A sheet over a grid of points: rows of [x, y, z].
-export function sheet(rows) {
+// A sheet over a grid of points: rows of [x, y, z]. `up` is the side you see.
+export function sheet(rows, up = [0, 1, 0]) {
   const s = shape()
   const at = rows.map((row, k) =>
     row.map((q, i) => {
       const [l, r, d, u] = [row[Math.max(i - 1, 0)], row[Math.min(i + 1, row.length - 1)], rows[Math.max(k - 1, 0)][i], rows[Math.min(k + 1, rows.length - 1)][i]]
       const [a, b] = [r.map((v, n) => v - l[n]), u.map((v, n) => v - d[n])]
       const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-      const long = (Math.hypot(...n) || 1) * (n[1] < 0 ? -1 : 1)
+      const long = (Math.hypot(...n) || 1) * (n[0] * up[0] + n[1] * up[1] + n[2] * up[2] < 0 ? -1 : 1)
       return s.put(...q, ...n.map((v) => v / long))
     }),
   )
@@ -319,6 +322,70 @@ export function tile(w, h, d, cut = 0.07) {
   return s
 }
 
+// Flat pieces of paper or card with sharp folds, seen from both sides. A face is a list of points.
+export function folds(faces, thick = 0.02) {
+  const s = shape()
+  for (const face of faces) {
+    const [a, b, c] = face.map((q) => new Vector3(...q))
+    const n = b.sub(a).cross(c.sub(a)).normalize()
+    for (const k of [0.5, -0.5]) {
+      const at = face.map(([x, y, z]) => s.put(x + n.x * k * thick, y + n.y * k * thick, z + n.z * k * thick, n.x * k * 2, n.y * k * 2, n.z * k * 2))
+      for (let i = 1; i < at.length - 1; i++) s.tri(at[0], at[i], at[i + 1])
+    }
+  }
+  return s
+}
+
+// A pom-pom: a ball full of short threads that stick out on all sides, dark inside and pale at the tips.
+export function pompom(r, n = 150, long = 0.16, seed = 1) {
+  const s = ball(r * 0.88, r * 0.86, r * 0.88, 10), g = random(seed)
+  s.shade = Array(s.p.length / 3).fill(0.62)
+  if (phone) n = Math.round(n * 0.6)
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * i + 1) / n, a = i * 2.39996, o = Math.sqrt(1 - y * y)
+    const d = new Vector3(Math.cos(a) * o + (g() - 0.5) * 0.3, y + (g() - 0.5) * 0.3, Math.sin(a) * o + (g() - 0.5) * 0.3).normalize()
+    const u = new Vector3(d.y, -d.x, 0.01).normalize(), v = d.clone().cross(u), wide = (r * 1.9) / Math.sqrt(n), tone = 0.86 + g() * 0.3
+    const foot = [0, 1, 2].map((k) => {
+      const q = d.clone().multiplyScalar(r * 0.8).addScaledVector(u, Math.cos(k * 2.0944 + a) * wide).addScaledVector(v, Math.sin(k * 2.0944 + a) * wide)
+      return s.shade.push(tone * 0.72), s.put(q.x, q.y, q.z, d.x, d.y, d.z)
+    })
+    const q = d.clone().multiplyScalar(r * (1 + long * (0.4 + g())))
+    s.shade.push(tone * 1.16)
+    const tip = s.put(q.x, q.y, q.z, d.x, d.y, d.z)
+    for (const k of [0, 1, 2]) s.tri(foot[k], foot[(k + 1) % 3], tip)
+  }
+  return s
+}
+
+// A long strip with the same outline all the way: train tracks, tape, a seam. `outline` holds [sideways, up] points.
+export function strip(way, outline) {
+  const s = shape()
+  const rows = way.map((q, i) => {
+    const [a, b] = [way[Math.max(i - 1, 0)], way[Math.min(i + 1, way.length - 1)]], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1
+    const [x, z] = [(b[2] - a[2]) / l, -(b[0] - a[0]) / l]
+    return outline.slice(1).map(([o, y], k) => {
+      const [p, h] = outline[k], w = Math.hypot(o - p, y - h) || 1, [nx, ny] = [(h - y) / w, (o - p) / w]
+      return [[p, h], [o, y]].map(([o, y]) => s.put(q[0] + x * o, q[1] + y, q[2] + z * o, x * nx, ny, z * nx))
+    })
+  })
+  for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < rows[i].length; k++) s.quad(rows[i][k][0], rows[i][k][1], rows[i + 1][k][1], rows[i + 1][k][0])
+  return s
+}
+
+// The round knob on top of a building brick.
+export function stud(r = 0.13, h = 0.1, seg = 10) {
+  const s = shape(), cut = r * 0.22
+  seg = few(seg)
+  const ring = (r, y, out, up) => Array.from({ length: seg }, (_, i) => ((i = (i / seg) * TAU), s.put(Math.cos(i) * r, y, Math.sin(i) * r, Math.cos(i) * out, up, Math.sin(i) * out)))
+  const rows = [ring(r, 0, 1, 0), ring(r, h - cut, 1, 0), ring(r - cut, h, 0, 1)], top = s.put(0, h, 0, 0, 1, 0)
+  for (let i = 0; i < seg; i++) {
+    const j = (i + 1) % seg
+    for (const k of [0, 1]) s.quad(rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i])
+    s.tri(top, rows[2][i], rows[2][j])
+  }
+  return s
+}
+
 // Letters as strokes on a 1 x 1.4 grid, drawn with the rod shape like toy plastic letters.
 const arc = (cx, cy, rx, ry, from, to, steps = 8) =>
   Array.from({ length: steps + 1 }, (_, i) => {
@@ -364,7 +431,7 @@ const M = new Matrix4(), T = new Matrix4(), Q = new Quaternion(), Spin = new Qua
 const Up = new Vector3(0, 1, 0), One = new Vector3(1, 1, 1), P = new Vector3()
 const foot = new Color(), top = new Color()
 
-// Collects many coloured shapes into one mesh. The colour's fourth number is how rough the surface is.
+// Collects many coloured shapes into one mesh. The colour's fourth number is ten times what it is made of, plus how rough it is.
 export class Parts {
   p = []
   n = []
@@ -372,33 +439,55 @@ export class Parts {
   i = []
   m = new Matrix4()
   items = [] // furniture that is shared between rooms, see furniture.js
+  made = 'plastic'
 
-  // Everything added inside `fn` sits relative to this spot, `size` times as big.
+  // Everything added inside `fn` is made of this, apart from glass and things that glow.
+  of(made, fn) {
+    const old = this.made
+    this.made = made
+    fn()
+    this.made = old
+    return this
+  }
+
+  // Everything added inside `fn` sits relative to this spot, `size` times as big. `turn` spins it around y, or is three angles for things that lie or lean.
   at([x, y, z], turn, fn, size = 1) {
     const old = this.m
-    this.m = old.clone().multiply(M.makeRotationY(turn).scale(P.setScalar(size)).setPosition(x, y, z))
+    this.m = old.clone().multiply((turn.length ? M.makeRotationFromEuler(E.set(...turn)) : M.makeRotationY(turn)).scale(P.setScalar(size)).setPosition(x, y, z))
     fn()
     this.m = old
   }
 
   // rot turns the shape, then turn spins it around y. rough says what the surface is made of (see paint in look.js).
   // low darkens its foot and tip is the colour it fades to at the top. tint: each copy of the mesh gives this part its own colour.
-  add(s, [x, y, z], color, { rot, turn = 0, rough = 0.55, low = 1, tip = color, tint = false } = {}) {
+  add(s, [x, y, z], color, { rot, turn = 0, rough = 0.45, low = 1, tip = color, tint = false, of = this.made } = {}) {
     Q.setFromEuler(rot ? E.set(...rot) : E.set(0, 0, 0))
     if (turn) Q.premultiply(Spin.setFromAxisAngle(Up, turn))
     const e = T.compose(P.set(x, y, z), Q, One).premultiply(this.m).elements
     const big = Math.hypot(e[0], e[1], e[2])
-    const { p, n, c, i } = this, from = p.length, base = from / 3, kind = tint ? -rough : rough
+    const { p, n, c, i } = this, from = p.length, base = from / 3
+    // Anything as dull as cloth is felt.
+    const kind = (rough <= 0.1 || rough > 1.03 ? rough : 10 * stuff[of === 'plastic' && rough > 0.96 ? 'felt' : of] + rough) * (tint ? -1 : 1)
     foot.set(color).multiplyScalar(low)
     top.set(tip)
     let min = Infinity, max = -Infinity
     for (let v = 1; v < s.p.length; v += 3) (min = Math.min(min, s.p[v])), (max = Math.max(max, s.p[v]))
     for (let v = 0; v < s.p.length; v += 3) {
       const [a, b, d, u, w, o] = [s.p[v], s.p[v + 1], s.p[v + 2], s.n[v] / big, s.n[v + 1] / big, s.n[v + 2] / big]
-      const k = (b - min) / (max - min || 1)
+      const k = (b - min) / (max - min || 1), l = s.shade ? s.shade[v / 3] : 1
       p.push(e[0] * a + e[4] * b + e[8] * d + e[12], e[1] * a + e[5] * b + e[9] * d + e[13], e[2] * a + e[6] * b + e[10] * d + e[14])
       n.push(e[0] * u + e[4] * w + e[8] * o, e[1] * u + e[5] * w + e[9] * o, e[2] * u + e[6] * w + e[10] * o)
-      c.push(foot.r + (top.r - foot.r) * k, foot.g + (top.g - foot.g) * k, foot.b + (top.b - foot.b) * k, kind)
+      c.push((foot.r + (top.r - foot.r) * k) * l, (foot.g + (top.g - foot.g) * k) * l, (foot.b + (top.b - foot.b) * k) * l, kind)
+    }
+    if (of === 'wood' && Math.abs(kind) > 10) {
+      // The grain runs along the longest side.
+      const long = [0, 1, 2].map((j) => {
+        let [a, b] = [Infinity, -Infinity]
+        for (let v = from + j; v < p.length; v += 3) (a = Math.min(a, p[v])), (b = Math.max(b, p[v]))
+        return b - a
+      })
+      const way = long[1] > Math.max(long[0], long[2]) ? stuff.up : long[2] > long[0] ? stuff.deep : stuff.wood
+      for (let v = base * 4 + 3; v < c.length; v += 4) c[v] += Math.sign(c[v]) * (way - stuff.wood) * 10
     }
     for (let t = 0; t < s.i.length; t += 3) {
       const [q, r, l] = [(s.i[t] + base) * 3, (s.i[t + 1] + base) * 3, (s.i[t + 2] + base) * 3]
@@ -453,6 +542,25 @@ export class Parts {
 
   rod(points, r, color, o = {}) {
     return this.add(rod(points, r, o.sides), o.at ?? [0, 0, 0], color, o)
+  }
+
+  folds(faces, at, color, o = {}) {
+    return this.add(folds(faces, o.thick), at, color, o)
+  }
+
+  pompom(r, at, color, o = {}) {
+    return this.add(pompom(r, o.n, o.long, o.seed), at, color, { rough: 1, ...o })
+  }
+
+  strip(way, outline, color, o = {}) {
+    return this.add(strip(way, outline), o.at ?? [0, 0, 0], color, o)
+  }
+
+  // Rows of knobs that fill w by d.
+  studs(w, d, [x, y, z], color, { step = 0.4, ...o } = {}) {
+    const one = stud(step * 0.31, step * 0.24, o.seg), [n, m] = [Math.max(1, Math.round(w / step)), Math.max(1, Math.round(d / step))]
+    for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) this.add(one, [x - w / 2 + ((i + 0.5) * w) / n, y, z - d / 2 + ((k + 0.5) * d) / m], color, o)
+    return this
   }
 
   // Writes a word centred on `at`; `size` is the letter height.

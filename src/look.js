@@ -1,4 +1,4 @@
-// The look: a plastic toy city at night, seen through a tilt-shift lens with one thin sharp slice.
+// The look: toys on a bedroom floor at night, seen through a tilt-shift lens with one thin sharp slice.
 import {
   AdditiveBlending,
   BackSide,
@@ -18,6 +18,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   PMREMGenerator,
   RepeatWrapping,
   Scene,
@@ -33,9 +34,11 @@ import { half } from './world.js'
 
 export const wind = { value: 0 }
 
-// The light the city stands in: a clear night, blue enough that every wall keeps its own colour, and warm lamps.
+// The light in the room: a clear night outside the window, a nightlight in the corner, and small warm lamps all over the city.
 export const mood = {
-  sun: '#dde0ff', strength: 1.35, from: [-13, 18, 9], soft: 4, // the moon
+  sun: '#d3dcff', strength: 1.75, from: [-13, 18, 9], soft: 4, // the moon
+  wall: -45, bars: [17, 25], // the wall it shines through, and how far apart the bars of the window are
+  night: [{ at: [-37, 4, -29], tone: '#ffae5c', power: 1.5, reach: 44 }], // the big lamps of the room
   sky: '#6b7ab0', rim: '#80709e', floor: '#3a2e48', fill: 0.8,
   lamps: 1.6, // how strong lamps light what stands around them
   shine: 1.3, // how strong glowing things glow
@@ -44,7 +47,6 @@ export const mood = {
   dark: [0.1, 0.09, 0.2], // what contact shade fades to
   low: [0.93, 0.96, 1.08], high: [1.04, 1, 0.94], // the tint of the darks and of the lights
   rich: 1.06, corner: 0.7, curve: 0.22, bloom: 0.055, spark: [0.8, 2.0], reach: 0.021,
-  table: '#1d2233', asphalt: '#5e5c70', concrete: '#aca2b0',
 }
 
 // Lamp light for every surface comes from two small maps of the ground, so a hundred lamps cost the same as one (see lamps.js).
@@ -87,14 +89,66 @@ const marks = (() => {
   return { value: t }
 })()
 
-// Toy plastic for everything built from Parts. The colour's fourth number says how rough a surface is:
-// under 0.1 glass or water, about 0.5 plastic, about 0.9 paving slabs, 1 flock (lawns and leaves), and above 1.03 it glows.
-// `sway` lets leaves move in the wind, `wood` draws long streaks and planks of that width, `tinted` lets each copy have its own colour.
+// How each kind of toy stuff looks up close. q lies flat on the surface, in steps.
+const surfaces = `
+  // Wood along its grain: fine streaks on broad ones.
+  float grain(vec2 g) { return 0.62 + 0.4 * texture2D(marks, g * vec2(0.07, 0.42)).a + 0.32 * texture2D(marks, g * vec2(0.025, 0.1) + 0.3).a; }
+  float chance(vec2 cell) { return textureLod(marks, cell * vec2(0.137, 0.291) + 0.011, 0.0).b; }
+  // A wall of blocks this big, each row shifted by half a block. x is how deep in a joint the spot is, y is another number for each block.
+  vec2 joints(vec2 q, vec2 size) {
+    vec2 c = q / size, thin = fwidth(q);
+    c.x += 0.5 * mod(floor(c.y), 2.0);
+    vec2 off = (0.5 - abs(fract(c) - 0.5)) * size;
+    float wide = 0.016 + max(thin.x, thin.y) * 0.6;
+    return vec2((1.0 - smoothstep(wide * 0.5, wide * 1.6, min(off.x, off.y))) * min(0.03 / wide + 0.35, 1.0), chance(floor(c)));
+  }
+  float boards(vec2 q, float wide) {
+    float row = floor(q.y / wide), along = q.x / 27.0 + fract(row * 0.618), thin = fwidth(q.y);
+    float gap = min((0.5 - abs(fract(q.y / wide) - 0.5)) * wide, (0.5 - abs(fract(along) - 0.5)) * 27.0);
+    float tone = chance(vec2(row, floor(along)));
+    return grain(q * vec2(0.5, 0.7) + tone * 9.0) * (0.72 + tone * 0.4) * (0.4 + 0.6 * smoothstep(0.0, 0.07 + thin, gap));
+  }
+  vec3 made(vec3 c, float kind, vec2 q, bool up, float bend) {
+    if (kind < 0.5) return c * (1.0 + (texture2D(marks, q * 0.07).r - 0.5) * 0.06); // plastic
+    vec4 small = texture2D(marks, q * 0.45);
+    float worn = smoothstep(0.025, 0.1, bend + (small.g - 0.5) * 0.05);
+    if (kind < 1.5) return mix(c * (0.55 + 0.45 * grain(q)), vec3(0.62, 0.36, 0.17) * grain(q), worn * 0.8); // painted wood, bare along its edges
+    if (kind < 2.5) return c * grain(q); // wood
+    if (kind < 3.5) { // felt: short hairs that lie in all directions
+      float hair = texture2D(marks, q.yx * vec2(0.9, 0.55) + small.rg * 0.12).a;
+      return c * (0.62 + 0.3 * small.b + 0.34 * hair + 0.24 * texture2D(marks, q * 1.6).b);
+    }
+    if (kind < 4.5) { // cardboard, with its flutes showing through
+      float thin = fwidth(q.x) / 0.15;
+      return c * (0.94 + 0.12 * small.g + 0.05 * sin(q.x * 41.9) * smoothstep(0.7, 0.25, thin)) * (1.0 + worn * 0.35);
+    }
+    if (kind < 5.5) return mix(c * (0.97 + 0.06 * small.g), vec3(0.62, 0.64, 0.7), worn * 0.75); // printed tin, bare along its edges
+    if (kind < 6.5) { // a printed rug: row after row of small loops
+      vec2 l = q / vec2(0.15, 0.11), thin = fwidth(l);
+      l.x += 0.5 * mod(floor(l.y), 2.0);
+      vec2 f = fract(l) - 0.5;
+      float near = smoothstep(1.0, 0.3, max(thin.x, thin.y));
+      return c * (0.9 + 0.2 * small.g) * mix(1.0, (1.18 - dot(f, f) * 1.5) * (0.86 + 0.24 * chance(floor(l))), near);
+    }
+    if (kind < 7.5) { // building bricks
+      vec2 j = up ? vec2(0.0, 0.5) : joints(q, vec2(1.6, 0.48));
+      return c * (0.95 + 0.1 * j.y) * (1.0 - j.x * 0.42);
+    }
+    if (kind < 8.5) { // wooden blocks in a stack
+      vec2 j = up ? vec2(0.0, 0.5) : joints(q, vec2(1.7, 0.85));
+      return c * grain(q + j.y * 9.0) * (0.78 + 0.44 * j.y) * (1.0 - j.x * 0.6);
+    }
+    return c * grain(kind < 9.5 || up ? q.yx : q); // wood whose grain runs up, or away from you
+  }`
+
+// Toy stuff for everything built from Parts. The colour's fourth number says what a surface is made of (`stuff` in shapes.js) and how rough
+// it is: under 0.1 is glass or water, and above 1.03 it glows.
+// `sway` lets leaves move in the wind, `wood` draws a floor with boards of that width, `tinted` lets each copy have its own colour.
 // `melt` holds the height above which the thing is gone, `veil` opens it around the walker behind it (1 is a wide hole), `pose` moves limbs (see people.js).
 // Things with a veil also open up in front of the room you are in, as far as `clear` says, unless they are its own doors (`hinged`).
 export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hinged = false, pose = {}, tinted = false, ...options } = {}) {
   const m = new MeshStandardMaterial({ vertexColors: true, ...options })
-  const { lamps, shine, sheen } = mood
+  const { lamps, shine, sheen, from, wall, bars } = mood
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { marks, wind, hero, me, stage, hush, cut, clearing: clear, lampMap: lampLight.map, lampAim: lampLight.aim })
     if (melt) s.uniforms.melt = melt
@@ -129,6 +183,7 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
       varying vec3 spot, place;
       ${foot}
       float fizz() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+      ${surfaces}
       ${s.fragmentShader}`
       .replace(
         '#include <clipping_planes_fragment>',
@@ -154,21 +209,12 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
         `#include <color_fragment>
         vec3 side = abs(normalize(cross(dFdx(spot), dFdy(spot))));
         vec2 q = side.y > 0.6 ? spot.xz : vec2(spot.x + spot.z, spot.y);
-        ${wood ? `float streak = texture2D(marks, q * vec2(0.013, 0.05) + floor(q.y / ${wood.toFixed(1)}) * 0.37).a;
-        diffuseColor.rgb *= 0.72 + streak * 0.5 + (texture2D(marks, vec2(0.3, floor(q.y / ${wood.toFixed(1)}) * 0.23)).g - 0.5) * 0.35;
-        diffuseColor.rgb *= smoothstep(0.0, 0.05, abs(fract(q.y / ${wood.toFixed(1)}) - 0.5) * -1.0 + 0.5) * 0.6 + 0.4;` : `
-        vec4 big = texture2D(marks, q * 0.07), small = texture2D(marks, q * 0.45);
-        float flock = step(0.97, vColor.a) * step(vColor.a, 1.03);
-        diffuseColor.rgb *= 1.0 + (big.r - 0.5) * mix(0.1, 0.22, flock) + (small.g - 0.5) * mix(0.05, 0.16, flock) + (small.b - 0.5) * flock * 0.2;
-        // Joints between the slabs of a sidewalk.
-        if (abs(vColor.a - 0.9) < 0.015 && side.y > 0.6) {
-          vec2 grid = spot.xz / 0.625, edge = 0.5 - abs(fract(grid) - 0.5), thin = fwidth(grid);
-          vec2 joint = 1.0 - smoothstep(vec2(0.02), vec2(0.02) + thin * 1.2, edge);
-          diffuseColor.rgb *= 1.0 - max(joint.x, joint.y) * 0.2;
-          diffuseColor.rgb *= 0.95 + 0.1 * texture2D(marks, floor(grid) * vec2(0.137, 0.291)).b;
-        }`}`,
+        float kind = floor(vColor.a / 10.0), rough = vColor.a - kind * 10.0;
+        // Above zero on cut edges, where two faces meet.
+        float bend = 1.0 - length(vNormal);
+        ${wood ? `diffuseColor.rgb *= boards(q, ${wood.toFixed(1)});` : 'if (rough < 1.03) diffuseColor.rgb = made(diffuseColor.rgb, kind, q, side.y > 0.6, bend);'}`,
       )
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vColor.a > 1.03 ? 0.6 : clamp(vColor.a, 0.25, 1.0);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough > 1.03 ? 0.6 : clamp(rough, 0.2, 1.0);')
       .replace(
         '#include <emissivemap_fragment>',
         `vec3 facing = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
@@ -178,6 +224,15 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
         float over = max(place.y - aim.y, 0.0);
         vec3 toLamp = normalize(vec3(aim.x, aim.y - place.y + 0.001, aim.z)), toEye = normalize(cameraPosition - place);
         vec3 lamplight = texture2D(lampMap, plan).rgb * exp(-over * over) * ${lamps.toFixed(2)};
+        // The map ends at the edge of the city. What is left of its light fades over the floor of the room.
+        vec2 beyond = max(abs(place.xz) - vec2(${half.x.toFixed(1)}, ${half.z.toFixed(1)}), 0.0);
+        lamplight *= exp(-dot(beyond, beyond) * 0.08);
+        vec3 night = vec3(0.0);
+        ${mood.night.map(({ at, tone, power, reach }) => `{
+          vec3 to = ${vec(at)} - place;
+          float far = length(to);
+          night += ${vec(new Color(tone).multiplyScalar(power).toArray())} * pow(max(1.0 - far / ${reach.toFixed(1)}, 0.0), 2.0) * (0.3 + 0.7 * max(dot(facing, to / far), 0.0));
+        }`).join('\n')}
         float lit = ${pose.vertex ? 'max(smoothstep(-0.45, 1.0, dot(facing, toLamp)), 0.62)' : 'smoothstep(-0.45, 1.0, dot(facing, toLamp))'};
         // A little warm light goes where you go, a step in front of your face.
         vec3 toMe = me + vec3(0.9, 1.5, 0.9) - place;
@@ -185,16 +240,27 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
         // Plastic: a soft spot of the nearest lamp on round parts, and a pale sheen where a shape turns away from you.
         float gloss = pow(max(dot(facing, normalize(toLamp + toEye)), 0.0), mix(70.0, 12.0, roughnessFactor)) * (1.0 - roughnessFactor) * 0.42;
         float edge = pow(1.0 - max(dot(facing, toEye), 0.0), 3.0);
-        totalEmissiveRadiance += (lamplight * (diffuseColor.rgb * lit + gloss + edge * 0.1) + diffuseColor.rgb * max(vColor.a - 1.03, 0.0) * ${shine.toFixed(2)}) * ${spill('place')}
-          + ${vec(sheen)} * edge * (diffuseColor.rgb + 0.06);`,
+        totalEmissiveRadiance += (lamplight * (diffuseColor.rgb * lit + gloss + edge * 0.1) + diffuseColor.rgb * max(rough - 1.03, 0.0) * ${shine.toFixed(2)}) * ${spill('place')}
+          + night * diffuseColor.rgb * hush
+          + ${vec(sheen)} * edge * (diffuseColor.rgb + 0.06) * (kind == 3.0 ? 1.8 : 1.0);`,
       )
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= smoothstep(0.98, 0.3, roughnessFactor) * 0.7 + 0.1;')
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        reflectedLight.indirectSpecular *= smoothstep(0.98, 0.3, roughnessFactor) * 0.7 + 0.1;
+        // Moonlight falls in through a window. Its bars lie over the floor and the city as soft dark lines.
+        vec2 every = vec2(${bars.map((n) => n.toFixed(1)).join()}), pane = place.zy + vec2(${from[2].toFixed(1)}, ${from[1].toFixed(1)}) * (place.x - (${wall.toFixed(1)})) / ${(-from[0]).toFixed(1)};
+        vec2 bar = abs(fract(pane / every) - 0.5) * every;
+        float moon = mix(0.4, 1.0, smoothstep(0.5, 2.1, bar.x) * smoothstep(0.7, 2.5, bar.y));
+        reflectedLight.directDiffuse *= moon;
+        reflectedLight.directSpecular *= moon;`,
+      )
   }
   m.customProgramCacheKey = () => `paint${sway}${wood}${!!melt}${veil}${hinged}${!!pose.vertex}${tinted}`
   return m
 }
 
-// What the model stands in: a dark room with soft blue light from above. It fills the shade and shows up in windows.
+// What the toys stand in: a dark room with soft blue light from above. It fills the shade and shows up in shiny things.
 export function studio(renderer) {
   const scene = new Scene()
   const dome = new SphereGeometry(20, 32, 16)
@@ -208,6 +274,16 @@ export function studio(renderer) {
   }
   dome.setAttribute('color', new BufferAttribute(colors, 3))
   scene.add(new Mesh(dome, new MeshBasicMaterial({ vertexColors: true, side: BackSide })))
+  // The window with its six panes, and the nightlight. Shiny toys show them as small bright spots.
+  const bright = (w, h, at, tone, k) => {
+    const mesh = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(tone).multiplyScalar(k) }))
+    mesh.position.set(...at).setLength(18)
+    mesh.lookAt(0, 0, 0)
+    scene.add(mesh)
+    return mesh
+  }
+  for (const x of [-1, 1]) for (const y of [-1, 0, 1]) bright(3, 3, mood.from, '#cfe0ff', 5).translateX(x * 1.8).translateY(y * 3.6)
+  bright(4, 5, [-9, 5, -9], '#ffb060', 4)
   const maker = new PMREMGenerator(renderer)
   const { texture } = maker.fromScene(scene, 0.03)
   maker.dispose()
@@ -224,7 +300,7 @@ export function lights(texels) {
   sun.shadow.mapSize.set(texels, texels)
   sun.shadow.radius = mood.soft
   sun.shadow.normalBias = 0.04
-  const box = Object.assign(sun.shadow.camera, { near: 1, far: 110 })
+  const box = Object.assign(sun.shadow.camera, { near: 1, far: 170 })
   box.layers.enable(1) // for things that are out of sight, but still throw a shadow
   const all = new Group()
   all.add(sun, sun.target)
@@ -241,7 +317,7 @@ export function lights(texels) {
     const v = snap(upward, (box.top - box.bottom) / texels)
     const k = across.x * upward.z - across.z * upward.x
     sun.target.position.set((u * upward.z - v * across.z) / k, 0, (v * across.x - u * upward.x) / k)
-    sun.position.copy(sun.target.position).addScaledVector(from, 1.4)
+    sun.position.copy(sun.target.position).addScaledVector(from, 2.8)
   }
   return all
 }

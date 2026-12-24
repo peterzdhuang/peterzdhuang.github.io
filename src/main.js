@@ -1,5 +1,6 @@
 import './style.css'
 import { MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, Plane, Raycaster, RingGeometry, Scene, Timer, Vector2, Vector3, WebGLRenderer } from 'three'
+import { bedroom } from './bedroom.js'
 import { make, Shades } from './copies.js'
 import { ground } from './ground.js'
 import { raiseHome } from './home.js'
@@ -36,6 +37,7 @@ function start() {
 
   // The city. Lamps that come next are as strong as the dimmer says.
   dimmer.value = bright.street
+  const nook = bedroom(scene)
   ground(scene)
   raisePlaces()
   raiseOthers()
@@ -82,26 +84,27 @@ function start() {
   const seen = lamps.filter((l) => l.size), tone = lens.halos(seen).geometry.attributes.tone, full = tone.array.slice()
   for (const room of rooms) room.spots = room.lamps.map((l) => seen.indexOf(l)).filter((i) => i >= 0)
 
-  // A long lens, high up in the south-east: you look down at the city like at a model on a table.
-  // The visit opens on the whole board and then glides down to you. `close` goes from 0 to 1 on the way.
+  // A long lens, high up in the south-east: you look down at the city like at toys on the floor.
+  // The visit opens on the whole corner of the bedroom, seen from lower down, and then glides to you. `close` goes from 0 to 1 on the way.
   const camera = new PerspectiveCamera(20, 1, 1, 200)
-  const slope = Math.PI / 4
-  const back = new Vector3(Math.sin(slope) * Math.cos(slope), Math.sin(slope), Math.cos(slope) * Math.cos(slope))
+  const slope = Math.PI / 4, back = new Vector3()
   const [ahead, right] = [new Vector3(-Math.sin(slope), 0, -Math.cos(slope)), new Vector3(Math.cos(slope), 0, -Math.sin(slope))]
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   // Without motion the cars stand where they would be 4 seconds in, right after the opening.
   if (calm.matches) for (let i = 0; i < 80; i++) cars.drive(0.05, walker.at)
   const focus = new Vector3().copy(walker.at), goal = new Vector3(), sharp = new Vector3(), zone = new Vector3(), pin = new Vector3()
   const ray = new Raycaster(), floor = new Plane(new Vector3(0, 1, 0), 0)
-  let close = calm.matches ? 1 : 0, hold = 1.7, pace = 1 / 1.9
-  let away, near // from the lens to the board, and to you
+  let close = calm.matches ? 1 : 0, hold = 1.9, pace = 1 / 2.6
+  let away, near // from the lens to the middle of the room, and to you
   let inner = 0 // 1 is indoors
   let sharpness = 1
-  // The ground that needs shadows: everything on the table, or only what you see while walking.
-  const whole = [[-38, -30], [38, -30], [-38, 28], [38, 28]].map(([x, z]) => new Vector3(x, 0, z))
+  // The ground that needs shadows: the whole floor, or only what you see while walking.
+  const whole = [[-46, -56], [52, -56], [-46, 46], [52, 46]].map(([x, z]) => new Vector3(x, 0, z))
   let ground4
 
   const aim = (x, y, z, far, k = 1) => {
+    const down = lerp(0.5, slope, k)
+    back.set(Math.sin(slope) * Math.cos(down), Math.sin(down), Math.cos(slope) * Math.cos(down))
     camera.position.set(x, y, z).addScaledVector(back, far)
     camera.lookAt(x, y, z)
     camera.near = far - lerp(80, 30, k)
@@ -120,7 +123,7 @@ function start() {
     const tall = 2 * Math.tan((camera.fov * Math.PI) / 360)
     // As much city as fits: 21.5 steps from top to bottom, and at least 13 from side to side.
     near = Math.max(21.5, (13 * h) / w) / tall
-    away = Math.min(260, Math.max(62, (76 * h) / w) / tall)
+    away = Math.min(330, Math.max(82, (104 * h) / w) / tall)
     aim(0, 0, 0, near)
     ground4 = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([u, v]) => (ray.setFromCamera(new Vector2(u, v), camera), ray.ray.intersectPlane(floor, new Vector3())))
   }
@@ -129,13 +132,13 @@ function start() {
 
   function frame() {
     const k = smootherstep(close, 0, 1)
-    // Near the edge of the model the view stays over the city.
-    const [x, z] = [clamp(focus.x, -22, 22) * k, clamp(focus.z, -14, 12) * k]
-    aim(x, (0.8 + focus.y) * k, z, away * ((near * lerp(1, 0.66, inner)) / away) ** k, k)
+    // Near the edge of the rug the view stays over the city, but shows some of the room.
+    const [x, z] = [lerp(-9, clamp(focus.x, -24, 24), k), lerp(-9, clamp(focus.z, -16, 14), k)]
+    aim(x, lerp(9, 0.8 + focus.y, k), z, away * ((near * lerp(1, 0.66, inner)) / away) ** k, k)
     light.cover(ground4.map((spot, i) => whole[i].clone().lerp(spot, k)))
     light.follow(x, z)
     sharp.set(lerp(walker.at.x, focus.x, inner) * k, (walker.at.y + 0.8) * k, lerp(walker.at.z, focus.z, inner) * k)
-    zone.set(lerp(9, lerp(2.2, 3.8, inner), k), lerp(24, lerp(15, 9, inner), k), lerp(22, lerp(9, 7, inner), k))
+    zone.set(lerp(18, lerp(2.2, 3.8, inner), k), lerp(46, lerp(15, 9, inner), k), lerp(40, lerp(9, 7, inner), k))
     me.value.copy(walker.at)
     hero.value.set(walker.at.x, walker.at.y + 0.8, walker.at.z, 1).applyMatrix4(camera.matrixWorldInverse)
     hero.value.w = 1.9
@@ -224,6 +227,7 @@ function start() {
     if (isOpen()) keys.clear()
     walker.update(dt, push)
     wind.value += still
+    nook.run(still)
     if (still) cars.drive(dt, walker.at)
     cars.dodge(walker.at)
     walker.dress()

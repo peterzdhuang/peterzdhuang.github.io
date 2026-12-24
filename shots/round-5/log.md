@@ -1,0 +1,18 @@
+# Round 5: a toy city in a kid's bedroom
+
+I judge each step myself, against the references in `docs/style/refs-v5/NOTES.md`.
+
+- **C1** = "Does it read at first glance as real toys on a kid's bedroom floor?" It is the main score.
+- **Toys** = everything looks like a toy. **Polish** = nothing looks broken or unfinished.
+- A step is kept only when C1 goes up, or when C1 holds and another score goes up.
+- fps is at 1440x900, double pixels, while walking. "Free" is without the 60 Hz limit. Size is the gzipped total.
+
+| Step | What changed | Opening | Laptop | Inside | Phone | C1 | Toys | Polish | fps (free) | Size | Test | Kept |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | Round 4 as it was | 4 | 3 | 3 | 3 | 3 | 3 | 7 | 60 (245) | 218 kB | pass | - |
+| 1 | The bedroom, the play rug, toy materials | 8 | 4 | 3 | 3 | 5 | 4 | 7 | 60 (216) | 227 kB | pass | yes |
+
+## Notes
+
+**1.** The opening now reads as a bedroom at once: window with a moon, quilt, bear, toy chest, nightlight, wooden train, name blocks.
+Up close it is still the city of round 4. The houses, trees, lamps, cars and people do not look like toys yet.
