@@ -120,6 +120,8 @@ function water(p) {
   const r = random(3), y = floor + 0.39
   for (let i = 0; i < 34; i++) {
     const [x, z, n] = [river.x + (r() - 0.5) * 3.2, (i / 33 - 0.5) * 41, 4 + Math.floor(r() * 4)]
+    // The sticks of a bridge lie on the felt.
+    if (streets.across.some((c) => Math.abs(z - c) < lane + walk + 0.2)) continue
     p.rod(Array.from({ length: n * 2 + 1 }, (_, k) => [x + (k - n) * 0.13, y, z + (k % 2 ? 0.09 : -0.09)]), 0.032, i % 3 ? '#dcedff' : '#8fc0f4', { sides: 4, rough: 1 })
   }
   for (const [x, z, turn, tone, trim] of [[13.2, -16.6, 0.5, '#fbf4e4', '#3f86d0'], [14.9, 9.4, 3.5, '#ffd97a', '#e2604c'], [12.9, 12.6, 0.3, '#fbf4e4', '#e2604c']]) p.at([x, y, z], turn, () => paperBoat(p, tone, trim))

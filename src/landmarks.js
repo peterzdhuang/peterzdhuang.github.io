@@ -8,7 +8,7 @@ import { backWall, clock, pane, picture, sideWall } from './kits.js'
 import { places } from './places.js'
 import { house } from './rooms.js'
 import { ball, random } from './shapes.js'
-import { button, glasses, pencil, star, stick, straw, toyBrick } from './things.js'
+import { button, crayon, glasses, pencil, star, stick, straw, toyBrick, windKey } from './things.js'
 
 const PI = Math.PI
 const at = (id) => places.find((p) => p.id === id)
@@ -1053,9 +1053,10 @@ export const shuttle = (p, s, rot = [0, 0, 0], shine = 0) => p.at([0, 0, 0], 0, 
 // ---- The building site around PCL: what stands there day and night.
 export const crane = { x: 3.4, y: 6.5, z: -1.7 } // measured from the middle of the block, see ground.js
 export function site(p) {
-  const yellow = '#f2b83c', orange = '#f07f3f', concrete = '#d3c8c0'
-  // A toy digger.
+  const yellow = '#f2b83c', orange = '#f07f3f'
+  // A toy digger, with a key on its back.
   p.at([1.2, 0, 1.55], -0.35, () => {
+    p.at([-0.76, 0.72, -0.2], [0, 0, PI / 2], () => windKey(p, 1.1, steel))
     for (const z of [-0.44, 0.44]) {
       p.box([1.5, 0.4, 0.32], [0, 0, z], '#3a3b50', { b: 0.19 })
       for (const x of [-0.5, 0, 0.5]) p.cyl([0.13, 0.13, 0.06], [x, 0.2, z + (z > 0 ? 0.13 : -0.19)], '#a8adc0', { seg: 14, ...lying, b: 0.02 })
@@ -1070,8 +1071,8 @@ export function site(p) {
     p.box([0.1, 0.16, 0.02], [0.4, 0.62, 0.48], '#fff0c0', { b: 0, turn: PI / 2, ...glow(2) })
     disc3(p, 0, 0, 0.75)
   })
-  // Pipes, planks, cones.
-  for (const [x, y] of [[0, 0], [0.38, 0], [0.76, 0], [0.19, 0.32], [0.57, 0.32]]) p.cyl([0.18, 0.18, 1.9], [4.55 + x * 1, 0.2 + y, -0.1], '#b8bccc', { seg: 18, ...lying, b: 0.03 }), p.cyl([0.13, 0.13, 0.04], [4.55 + x, 0.2 + y, 1.78], '#4a5068', { seg: 14, ...lying, b: 0 })
+  // A pile of crayons, and cones.
+  for (const [i, [x, y]] of [[0, 0], [0.4, 0], [0.8, 0], [0.2, 0.34], [0.6, 0.34]].entries()) p.at([4.53 + x, 0.2 + y, -0.25 + (i % 2) * 0.12], [PI / 2, 0, 0], () => crayon(p, magnets[i], { long: 1.75, r: 0.19 }))
   solid(p, 4.93, 0.85, 1.15, 1.9)
   for (const [x, z] of [[0.35, 2.45], [2.75, 2.4], [5.1, 2.5]]) {
     p.box([0.42, 0.06, 0.42], [x, 0, z], orange, { b: 0.025 }), p.cyl([0.17, 0.045, 0.54], [x, 0.05, z], orange, { seg: 18, b: 0.03 })
@@ -1079,18 +1080,18 @@ export function site(p) {
     post(p, x, z, 0.18)
   }
   // The fence: striped boards, and the name.
-  const board = (x0, x1, z) => { const n = Math.round((x1 - x0) / 0.46); for (let i = 0; i < n; i++) p.box([(x1 - x0) / n - 0.02, 0.3, 0.09], [x0 + ((i + 0.5) * (x1 - x0)) / n, 0.36, z], i % 2 ? cream : orange, { b: 0.04 }); for (const x of [x0, x1]) p.box([0.13, 0.78, 0.13], [x, 0, z], '#5a5c74', { b: 0.04 }), p.ball(0.1, [x, 0.85, z], '#ffb84a', { seg: 11, ...glow(1.6) }), lampAt(p, x, 0.85, z, { tone: '#ffa84a', power: 0.25, reach: 1.6, size: 0.1 }); solid(p, (x0 + x1) / 2, z, x1 - x0, 0.16) }
+  const board = (x0, x1, z) => { const n = Math.round((x1 - x0) / 0.46); for (let i = 0; i < n; i++) p.box([(x1 - x0) / n - 0.02, 0.3, 0.09], [x0 + ((i + 0.5) * (x1 - x0)) / n, 0.36, z], i % 2 ? cream : orange, { b: 0.04, of: 'painted' }); for (const x of [x0, x1]) p.box([0.13, 0.78, 0.13], [x, 0, z], bare, { b: 0.04, of: 'wood', rough: 0.7 }), p.ball(0.1, [x, 0.85, z], '#ffb84a', { seg: 11, ...glow(1.6) }), lampAt(p, x, 0.85, z, { tone: '#ffa84a', power: 0.25, reach: 1.6, size: 0.1 }); solid(p, (x0 + x1) / 2, z, x1 - x0, 0.16) }
   board(3.95, 6.0, 2.85)
-  p.box([2.7, 1.15, 0.16], [2.2, 0.42, 2.85], cream, { b: 0.06 }), p.box([2.7, 0.2, 0.18], [2.2, 0.42, 2.85], yellow, { b: 0.06 })
-  for (const x of [1.05, 3.35]) p.box([0.12, 1.5, 0.12], [x, 0, 2.8], '#5a5c74', { b: 0.04 })
+  p.box([2.7, 1.15, 0.16], [2.2, 0.42, 2.85], cream, { b: 0.06, of: 'painted' }), p.box([2.7, 0.2, 0.18], [2.2, 0.42, 2.85], yellow, { b: 0.06, of: 'painted' })
+  for (const x of [1.05, 3.35]) p.box([0.12, 1.5, 0.12], [x, 0, 2.8], bare, { b: 0.04, of: 'wood', rough: 0.7 })
   p.text('PCL', 0.62, [2.2, 0.76, 2.95], '#2f8a58', { fat: 0.24, ...glow(0.12) })
   for (const x of [1.6, 2.8]) line(p, [[x, 1.5, 2.8], [x, 1.78, 2.86], [x, 1.76, 3.12]], 0.024, ink), p.lathe([[0.11, 0], [0.1, 0.03], [0.03, 0.12]], [x, 1.64, 3.14], ink, { seg: 12 }), p.ball(0.06, [x, 1.65, 3.14], '#fff0c0', { seg: 9, ...glow(2.4) }), lampAt(p, x, 1.6, 3.3, { power: 1.1, reach: 2.4, size: 0.09 })
   solid(p, 2.2, 2.85, 2.7, 0.2)
-  for (const s of [0, 1]) for (let i = 0; i < 5; i++) p.box([0.09, 0.8, 1.0], [s ? 6.1 : -0.0, 0, -3.1 + i * 1.12], i % 2 ? '#4f9aa8' : cream, { b: 0.035 })
+  for (const s of [0, 1]) for (let i = 0; i < 5; i++) p.box([0.09, 0.8, 1.0], [s ? 6.1 : -0.0, 0, -3.1 + i * 1.12], i % 2 ? '#3f8fd0' : cream, { b: 0.035, of: 'painted' })
   solid(p, 6.1, -0.8, 0.14, 5.6)
   // The part of the crane that stands still.
   p.at([crane.x, 0, crane.z], 0, () => {
-    p.box([1.7, 0.42, 1.7], [0, 0, 0], concrete, { b: 0.09, rough: 0.8 })
+    for (const z of [-0.42, 0.42]) toyBrick(p, [0, 0, z], '#d8452f', { long: 4 })
     mast(p, 0.36, 0.36, 0.4, crane.y - 0.4, 7, yellow, '#f6cf6a')
     solid(p, 0, 0, 1.7, 1.7)
   })
@@ -1113,14 +1114,14 @@ export function craneArm(p) {
     if (z > 0) p.rod([[x, 0.78, -0.23], [x, 0.78, 0.23]], 0.028, yellow, { sides: 5 })
   }
   // Counterweight, peak and cables. A red light warns the planes.
-  p.box([1.8, 0.2, 0.56], [-1.25, 0.68, 0], yellow, { b: 0.08 }), p.box([0.7, 0.8, 0.72], [-1.85, 0.18, 0], '#d3c8c0', { b: 0.1, rough: 0.8 })
+  p.box([1.8, 0.2, 0.56], [-1.25, 0.68, 0], yellow, { b: 0.08 }), p.box([0.7, 0.8, 0.72], [-1.85, 0.18, 0], '#3f8fd0', { b: 0.06 }), p.studs(0.7, 0.72, [-1.85, 0.98, 0], '#3f8fd0', { step: 0.36 })
   for (const z of [-0.26, 0.26]) p.rod([[z, 0.92, z], [0, 1.85, 0]], 0.065, yellow, { sides: 8 })
   for (const end of [[-1.9, 0.9, 0], [2.6, 1.3, 0], [5.3, 1.3, 0]]) p.rod([[0, 1.85, 0], end], 0.024, ink, { sides: 5 })
   p.ball(0.11, [0, 1.96, 0], '#ff5a46', { seg: 12, ...glow(1.8) }), p.ball(0.09, [5.95, 0.95, 0], '#ff5a46', { seg: 10, ...glow(1.8) })
-  // Trolley, cable, hook, and a beam on its way over.
+  // Trolley, cable, hook, and a brick on its way over.
   p.box([0.5, 0.17, 0.58], [4.2, 0.62, 0], '#5a5c74', { b: 0.06 })
   for (const z of [-0.1, 0.1]) p.rod([[4.2, 0.65, z], [4.2, -1.3, z * 0.4]], 0.02, ink, { sides: 5 })
   p.box([0.26, 0.3, 0.2], [4.2, -1.55, 0], '#e2503f', { b: 0.07 })
   for (const x of [-0.5, 0.5]) p.rod([[4.2, -1.5, 0], [4.2 + x, -1.88, 0]], 0.02, ink, { sides: 5 })
-  p.box([1.7, 0.24, 0.28], [4.2, -2.12, 0], '#e08a5a', { b: 0.05 })
+  toyBrick(p, [4.2, -2.36, 0], '#58b44f')
 }

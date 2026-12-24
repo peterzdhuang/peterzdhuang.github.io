@@ -3,6 +3,7 @@
 import { Vector3 } from 'three'
 import { bouquet, row, toy } from './furniture.js'
 import { lamp, screens } from './lamps.js'
+import { button, letterBlock, pencil, reel, stick, straw, umbrella } from './things.js'
 import { block, disc } from './world.js'
 
 const PI = Math.PI
@@ -89,10 +90,11 @@ export function teaSet(p, x, y, z) {
   for (const [a, b] of [[0.17, -0.09], [0.24, 0.06], [0.1, 0.12]]) p.lathe([[0, 0], [0.03, 0], [0.05, 0.055], [0.04, 0.055], [0, 0.02]], [x + a, y + 0.04, z + b], cream, { seg: 10 })
 }
 
-// A puffy little tree in a pot.
+// A pom-pom on a stick, in a pot.
 export function plant(p, x, y, z, { size = 1, pot = '#4f86a8', firm = true, tone = leaf, tip = fresh } = {}) {
-  p.lathe([[0, 0], [0.14 * size, 0], [0.18 * size, 0.2 * size], [0.21 * size, 0.24 * size], [0.21 * size, 0.28 * size], [0.16 * size, 0.28 * size], [0, 0.24 * size]], [x, y, z], pot, { seg: 14 })
-  for (const [a, b, c, s] of [[0, 0.5, 0, 0.22], [0.13, 0.38, 0.06, 0.15], [-0.12, 0.4, 0.05, 0.15], [0, 0.38, -0.12, 0.14]]) p.ball(s * size, [x + a * size, y + b * size, z + c * size], tone, { seg: 11, tip, rough: 1 })
+  p.lathe([[0, 0], [0.14 * size, 0], [0.18 * size, 0.2 * size], [0.21 * size, 0.24 * size], [0.21 * size, 0.28 * size], [0.16 * size, 0.28 * size], [0, 0.24 * size]], [x, y, z], pot, { seg: 14, rough: 0.3 })
+  p.cyl([0.03 * size, 0.03 * size, 0.3 * size], [x, y + 0.2 * size, z], '#e2b67c', { seg: 7, b: 0, of: 'wood' })
+  p.pompom(0.25 * size, [x, y + 0.62 * size, z], tone, { n: 110, long: 0.22, tip, low: 0.7 })
   if (firm) post(p, x, z, 0.19 * size)
 }
 
@@ -101,8 +103,8 @@ const goods = {
   fruit(p, w, d) {
     for (const [i, c] of ['#ee7a35', '#d8402e', '#f0c040', '#8fb84a'].entries()) {
       const x = -w / 2 + ((i + 0.5) * w) / 4
-      p.box([w / 4 - 0.04, 0.12, d - 0.08], [x, 0, 0], '#c08a52', { b: 0.03 })
-      for (let k = 0; k < 9; k++) p.ball(0.075, [x + ((k % 3) - 1) * 0.12, 0.14 + (k === 4 ? 0.06 : 0), (Math.floor(k / 3) - 1) * 0.15], c, { seg: 8 })
+      p.box([w / 4 - 0.04, 0.12, d - 0.08], [x, 0, 0], '#d9a865', { b: 0.03, of: 'wood', rough: 0.7 })
+      for (let k = 0; k < 9; k++) p.ball(0.085, [x + ((k % 3) - 1) * 0.13, 0.14 + (k === 4 ? 0.06 : 0), (Math.floor(k / 3) - 1) * 0.16], c, { seg: 10, rough: 0.22 })
     }
   },
   buns(p, w) {
@@ -123,106 +125,81 @@ const goods = {
   },
 }
 
-// One stripe of an awning: it slopes down from the wall and ends in a round flap.
+// Strips of felt that slope down from the wall. Each one ends in a round flap.
 export function awning(p, x, y, z, w, tones, { deep = 0.55, drop = 0.26 } = {}) {
   const n = Math.max(5, Math.round(w / 0.24) | 1), board = w / n, tilt = Math.atan2(drop, deep), long = Math.hypot(deep, drop)
   const flap = [[board / 2, 0.06], [-board / 2, 0.06], ...Array.from({ length: 7 }, (_, i) => [-Math.cos((i * PI) / 6) * (board / 2), -Math.sin((i * PI) / 6) * 0.1])]
   for (let i = 0; i < n; i++) {
     const at = x - w / 2 + (i + 0.5) * board, tone = tones[i % 2]
-    p.box([board, 0.05, long], [at, y + drop / 2, z + deep / 2], tone, { b: 0.012, rot: [tilt, 0, 0], rough: 0.8 })
-    p.prism(flap, 0.045, [at, y - 0.02, z + deep], tone, { b: 0.012, rough: 0.8 })
+    p.box([board, 0.05, long], [at, y + drop / 2, z + deep / 2], tone, { b: 0.012, rot: [tilt, 0, 0], rough: 1 })
+    p.prism(flap, 0.045, [at, y - 0.02, z + deep], tone, { b: 0.012, rough: 1 })
   }
 }
 
-// A market stall: a counter with a cloth, four round posts and a scalloped awning that slopes towards the buyers (+z).
+// A market stall: letter blocks that say what it sells, craft sticks on top, and a felt awning on four drinking straws. It faces +z.
+const words = { flowers: 'ROSES', lights: 'LAMPS', buns: 'BUNS', fruit: 'FRUIT', toys: 'TOYS' }
+const candy = ['#e2503f', '#2f7fd0', '#3f9a5f', '#e8962c', '#8a5fc0']
 export function stall(p, x, z, turn, { w = 1.9, tones = [red, cream], sells = 'fruit' } = {}) {
   p.at([x, 0, z], turn, () => {
-    p.box([w, 0.52, 0.74], [0, 0.02, 0], tones[0], { b: 0.05, low: 0.8 })
-    p.box([w - 0.3, 0.28, 0.03], [0, 0.12, 0.365], tones[1], { b: 0.012 })
-    p.box([w + 0.12, 0.08, 0.86], [0, 0.5, 0], wood, { b: 0.038 })
-    p.at([0, 0.58, 0], 0, () => goods[sells](p, w - 0.12, 0.64))
-    for (const s of [-1, 1]) {
-      p.cyl([0.04, 0.036, 1.55], [s * (w / 2 + 0.02), 0, 0.45], wood, { seg: 9 })
-      p.cyl([0.04, 0.036, 1.95], [s * (w / 2 + 0.02), 0, -0.55], wood, { seg: 9 })
-      p.ball(0.06, [s * (w / 2 + 0.02), 1.98, -0.55], gold, { seg: 9 })
-    }
+    const word = words[sells], size = w / word.length, top = size + 0.07
+    for (const [i, ch] of [...word].entries()) p.at([(i + 0.5) * size - w / 2, 0.02, 0.38 - size / 2], 0, () => letterBlock(p, size - 0.015, ch, candy[i % 5], word.at(i - 1)))
+    p.box([w - 0.06, size - 0.03, 0.74 - size], [0, 0.02, -size / 2], '#e2b67c', { b: 0.02, of: 'blocks', rough: 0.7 })
+    for (const s of [-1, 1]) stick(p, [0, size, s * 0.215], w + 0.2, { wide: 0.42 })
+    p.at([0, top, 0], 0, () => goods[sells](p, w - 0.12, 0.64))
+    for (const s of [-1, 1]) for (const [deep, tall] of [[0.45, 1.56], [-0.55, 1.96]]) p.at([s * (w / 2 + 0.07), 0, deep], 0, () => straw(p, tall, tones[0], 0.055))
     awning(p, 0, 1.56, -0.62, w + 0.34, tones, { deep: 1.3, drop: 0.36 })
-    p.ball(0.07, [0, 1.42, 0.3], '#ffe0a0', { seg: 9, ...glow(3.6) })
-    p.rod([[0, 1.48, 0.3], [0, 1.66, 0.3]], 0.012, ink, { sides: 4 })
+    bulb(p, 0, 1.6, 0.3, '#ffe0a0', 1.3)
     lampAt(p, 0, 1.4, 0.45, { tone: '#ffb25a', power: 1.1, reach: 2.9, size: 0.11 })
     solid(p, 0, 0, w + 0.1, 0.9)
   })
 }
 
-// A wire between two poles with lights on it.
-export function wire(p, a, b, { n = 9, sag = 0.45, tones = ['#ffd58a'] } = {}) {
+// A fairy light: a drop of glass in a green socket. It hangs from y.
+const vine = '#2f6a4c'
+export function bulb(p, x, y, z, tone, size = 1) {
+  p.cyl([0.045 * size, 0.034 * size, 0.09 * size], [x, y - 0.08 * size, z], vine, { seg: 8, b: 0.01, rough: 0.35 })
+  p.lathe([[0, -0.21 * size], [0.04 * size, -0.185 * size], [0.066 * size, -0.12 * size], [0.05 * size, -0.05 * size]], [x, y - 0.03 * size, z], tone, { seg: 9, ...glow(2.6) })
+}
+export const fairy = ['#ffd98a', '#ff9f86', '#9fd4ff', '#ffe9b8', '#a8eeaa', '#f4b0ea']
+
+// A string of fairy lights between two spots.
+export function wire(p, a, b, { n = 9, sag = 0.45, tones = fairy } = {}) {
   const at = (t) => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t - (k === 1 ? sag * 4 * t * (1 - t) : 0))
-  p.rod(Array.from({ length: 11 }, (_, i) => at(i / 10)), 0.013, ink, { sides: 4 })
+  p.rod(Array.from({ length: 11 }, (_, i) => at(i / 10)), 0.02, vine, { sides: 5 })
   for (let i = 0; i < n; i++) {
-    const [x, y, z] = at((i + 0.5) / n)
-    p.cyl([0.024, 0.024, 0.05], [x, y - 0.045, z], ink, { seg: 6, b: 0 })
-    p.ball([0.062, 0.07, 0.062], [x, y - 0.1, z], tones[i % tones.length], { seg: 8, ...glow(3.2) })
-    lampAt(p, x, y - 0.1, z, { tone: '#ffbe6b', power: 0.13, reach: 2.6, size: 0.075 })
+    const [x, y, z] = at((i + 0.5) / n), tone = tones[i % tones.length]
+    bulb(p, x, y + 0.02, z, tone)
+    lampAt(p, x, y - 0.13, z, { tone, power: 0.13, reach: 2.6, size: 0.085 })
   }
 }
 
-export function pole(p, x, z, tall = 2.9) {
-  p.cyl([0.2, 0.15, 0.24], [x, 0, z], '#8d86a0', { seg: 14, b: 0.05 })
-  p.cyl([0.055, 0.045, tall], [x, 0, z], darkWood, { seg: 9 })
-  p.ball(0.085, [x, tall + 0.04, z], gold, { seg: 10, rough: 0.35 })
+// A pencil that stands in a reel of thread. The wire is tied around it.
+export function pole(p, x, z, tall = 2.9, tone = '#e2503f') {
+  p.at([x, 0, z], 0, () => {
+    reel(p, tone, { r: 0.24, h: 0.4 })
+    p.at([0, 0.1, 0], 0, () => pencil(p, tone, { long: tall + 0.1, r: 0.1 }))
+    for (const y of [0, 0.05]) p.ring([0.115, 0.022], [0, tall + y, 0], vine, { seg: 12, sides: 5 })
+  })
   post(p, x, z, 0.13)
 }
 
-// A round table under a parasol, with n stools around it. Returns where people can sit: [x, z, turn].
+// A reel of thread as a table, under a paper umbrella from a drink, with n small reels around it. Returns where people can sit: [x, z, turn].
 export function parasol(p, x, z, tone, { y = 0, n = 3, turn = 0, shade = true } = {}) {
-  p.cyl([0.24, 0.18, 0.07], [x, y, z], ink, { seg: 16, b: 0.03 })
-  p.cyl([0.035, 0.035, shade ? 1.92 : 0.5], [x, y, z], cream, { seg: 8 })
-  p.cyl([0.44, 0.46, 0.075], [x, y + 0.47, z], cream, { seg: 24, b: 0.036 })
-  for (const [a, b, c] of [[0.2, 0.1, '#c8503f'], [-0.18, -0.08, '#4f86a8']]) p.lathe([[0, 0], [0.04, 0], [0.055, 0.09], [0.045, 0.09], [0, 0.03]], [x + a, y + 0.545, z + b], c, { seg: 10 })
-  p.cyl([0.1, 0.11, 0.02], [x + 0.02, y + 0.545, z + 0.2], '#fff', { seg: 14, b: 0.008 })
-  p.ball([0.06, 0.04, 0.06], [x + 0.02, y + 0.58, z + 0.2], '#e0a050', { seg: 9 })
-  if (shade) {
-    // Eight fat panels, each one puffed up a little, and a knob on top.
-    for (let i = 0; i < 8; i++)
-      p.at([x, y + 1.62, z], ((i + 0.5) * PI) / 4, () => {
-        const wide = (t) => Math.tan(PI / 8) * 0.98 * t
-        p.add(sheetOf((u, t) => [u * wide(t), 0.42 * (1 - t * t) + 0.07 * (1 - u * u) * t, 0.98 * t]), [0, 0, 0], i % 2 ? cream : tone, { rough: 0.8 })
-        p.add(sheetOf((u, t) => [u * wide(1), -0.1 * t * (1 - 0.6 * u * u), 0.98 + 0.01 * t]), [0, 0, 0], i % 2 ? cream : tone, { rough: 0.8 })
-      })
-    p.ball(0.06, [x, y + 2.07, z], gold, { seg: 9 })
-  }
+  p.at([x, y, z], 0, () => {
+    reel(p, tone, { r: 0.46, h: 0.54 })
+    if (shade) umbrella(p, tone)
+    for (const [a, b, c] of [[0.24, 0.1, '#e2503f'], [-0.2, -0.12, '#3f8fd0']]) p.lathe([[0, 0], [0.05, 0], [0.07, 0.1], [0.055, 0.1], [0, 0.04]], [a, 0.54, b], c, { seg: 10, rough: 0.25 })
+    button(p, [-0.02, 0.54, 0.26], '#fff6e6', { r: 0.13 })
+    p.ball([0.06, 0.04, 0.06], [-0.02, 0.6, 0.26], '#e0a050', { seg: 9 })
+  })
   post(p, x, z, 0.36)
   const seats = []
   for (let i = 0; i < n; i++) {
     const a = turn + (i / n) * PI * 2, [u, w] = [x + Math.sin(a) * 0.8, z + Math.cos(a) * 0.8]
-    p.cyl([0.17, 0.19, 0.09], [u, y + 0.29, w], tone, { seg: 16, b: 0.04 })
-    p.cyl([0.035, 0.035, 0.3], [u, y, w], ink, { seg: 8 })
-    p.cyl([0.14, 0.11, 0.035], [u, y, w], ink, { seg: 14, b: 0.015 })
+    p.at([u, y, w], 0, () => reel(p, tone, { r: 0.19, h: 0.37 }))
     const s = spotOf(p, u, y, w)
     seats.push([s.x, s.z, a + PI])
   }
   return seats
-}
-
-// A bent sheet, seen from both sides: `at(u, t)` with u from -1 to 1 and t from 0 to 1.
-const sheetOf = (at, n = 5, m = 6) => {
-  const s = { p: [], n: [], i: [] }
-  for (const side of [1, -1]) {
-    const base = s.p.length / 3
-    for (let k = 0; k < m; k++)
-      for (let i = 0; i < n; i++) {
-        const [u, t] = [(i / (n - 1)) * 2 - 1, k / (m - 1)], q = at(u, t), e = 0.01
-        const [a, b] = [at(u + e, t).map((c, j) => c - at(u - e, t)[j]), at(u, t + e).map((c, j) => c - at(u, t - e)[j])]
-        let o = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-        const l = (Math.hypot(...o) || 1) * (o[1] + o[2] < 0 ? -1 : 1) * side
-        s.p.push(q[0], q[1] - (side < 0 ? 0.02 : 0), q[2])
-        s.n.push(...o.map((c) => c / l))
-      }
-    for (let k = 0; k < m - 1; k++) for (let i = 0; i < n - 1; i++) {
-      const [a, b, c, d] = [base + k * n + i, base + k * n + i + 1, base + (k + 1) * n + i + 1, base + (k + 1) * n + i]
-      s.i.push(a, b, c, a, c, d)
-    }
-  }
-  return s
 }
 export { row }

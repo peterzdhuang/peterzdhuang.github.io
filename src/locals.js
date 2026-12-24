@@ -48,12 +48,12 @@ export function locals(crowd, seats) {
   sit(3, { outfit: 'stripes', cloth: '#4f86c8', say: 'The fries are bigger than the truck. I asked about it. No answer.' })
   sit(4, { outfit: 'sun', cloth: '#f09ab0', talk: 1 })
   sit(9, { outfit: 'headphones', cloth: '#5f70c0' })
-  sit(11, { outfit: 'curly', cloth: '#f0b43c', talk: 1, say: 'The hall with the round roof is the badminton court. They always look for one more player.' })
-  sit(13, { outfit: 'bob', cloth: '#f4e6cc', say: 'See the shuttlecock above me? Somebody here really likes badminton.' })
+  sit(11, { outfit: 'curly', cloth: '#f0b43c', talk: 1, say: 'See the giant shuttlecock on that roof? They always look for one more player.' })
+  sit(13, { outfit: 'bob', cloth: '#f4e6cc', say: 'The star above me glows in the dark. It never stops smiling. I tried to out-smile it.' })
   sit(14, { outfit: 'beanie', cloth: '#e2604c', kid: true })
   const old = track([[-13.3, 3.45], [-1.7, 3.45]])
   pair(old, 5, { outfit: 'light', cloth: '#4f86c8', say: 'We walk home this way every night. It takes nine seconds.' }, { outfit: 'hoodie', kid: true, cloth: '#e2604c' })
-  pair(old, 17, { outfit: 'pack', cloth: '#f0b43c', say: 'The blue tower by the river is Confluent. Somebody breaks things there on purpose.' }, { outfit: 'long', cloth: '#5fb0b0' })
+  pair(old, 17, { outfit: 'pack', cloth: '#f0b43c', say: 'The tower of rings by the river is Confluent. Somebody breaks things there on purpose.' }, { outfit: 'long', cloth: '#5fb0b0' })
 
   // ---- In front of my school.
   circle(-20.3, 1.45, 1.2, { outfit: 'glasses', cloth: '#6fb07a', say: 'We made the dome gold, so we can still find it after exams.' }, { outfit: 'pack', cloth: '#f4e6cc' })
@@ -78,6 +78,6 @@ export function locals(crowd, seats) {
   circle(17.2, -11.85, 1.2, { outfit: 'cap', cloth: '#6fb07a', say: 'Two robots work in that tower. One checks the runbooks, the other one runs them.' }, { outfit: 'long', cloth: '#f09ab0' })
 
   // ---- By the radio tower and the watch shop.
-  circle(17.55, 1.55, 1.2, { outfit: 'headphones', cloth: '#e2604c', say: 'Say one word at the radio tower. It tells you how sure it is.' }, { outfit: 'bob', cloth: '#5fb0b0' })
+  circle(17.55, 1.55, 1.2, { outfit: 'headphones', cloth: '#e2604c', say: 'Say one word to the big red radio. It tells you how sure it is.' }, { outfit: 'bob', cloth: '#5fb0b0' })
   crowd.add({ x: 3.95, z: 1.5, turn: 0.6, outfit: 'plain', cloth: '#f0b43c', say: 'I set my clock by the big watch on that roof.' })
 }

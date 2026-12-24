@@ -139,13 +139,25 @@ const surfaces = `
       vec2 j = up ? vec2(0.0, 0.5) : joints(q, vec2(1.7, 0.85));
       return c * grain(q + j.y * 9.0) * (0.78 + 0.44 * j.y) * (1.0 - j.x * 0.6);
     }
-    return c * grain(kind < 9.5 || up ? q.yx : q); // wood whose grain runs up, or away from you
+    if (kind < 10.5) return c * grain(kind < 9.5 || up ? q.yx : q); // wood whose grain runs up, or away from you
+    // The jigsaw puzzle under the market: a cut on every line of a grid, and each cut has a knob that points one way or the other.
+    vec2 g = q / 1.25, line = floor(g + 0.5), mid = floor(g) + 0.5;
+    float cut = 9.0, thin = max(fwidth(g.x), fwidth(g.y));
+    for (int i = 0; i < 2; i++) {
+      // Its own sides are straight.
+      if (i == 0 ? abs(line.x + 6.0) > 4.5 : abs(line.y - 4.0) > 2.5) continue;
+      vec2 at = i == 0 ? vec2(line.x, mid.y) : vec2(line.y, mid.x), o = (i == 0 ? g : g.yx) - at;
+      if (chance(at + float(i) * 13.0) > 0.5) o.x = -o.x;
+      bool neck = abs(o.y) < 0.075;
+      cut = min(cut, neck && o.x < 0.1 ? length(vec2(min(o.x, 0.0), 0.075 - abs(o.y))) : min(neck ? 9.0 : abs(o.x), abs(length(o - vec2(0.15, 0.0)) - 0.13)));
+    }
+    return c * (0.96 + 0.08 * small.g) * (1.0 - 0.66 * smoothstep(0.016 + thin, 0.006, cut) + 0.14 * smoothstep(0.06, 0.02, cut));
   }`
 
 // Toy stuff for everything built from Parts. The colour's fourth number says what a surface is made of (`stuff` in shapes.js) and how rough
 // it is: under 0.1 is glass or water, and above 1.03 it glows.
 // `sway` lets leaves move in the wind, `wood` draws a floor with boards of that width, `tinted` lets each copy have its own colour.
-// `melt` holds the height above which the thing is gone, `veil` opens it around the walker behind it (1 is a wide hole), `pose` moves limbs (see people.js).
+// `melt` holds the height above which the thing is gone, `veil` opens it around the walker behind it (1 is a wide hole), `pose` moves limbs and keys (see people.js).
 // Things with a veil also open up in front of the room you are in, as far as `clear` says, unless they are its own doors (`hinged`).
 export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hinged = false, pose = {}, tinted = false, ...options } = {}) {
   const m = new MeshStandardMaterial({ vertexColors: true, ...options })
@@ -234,7 +246,7 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
           float far = length(to);
           night += ${vec(new Color(tone).multiplyScalar(power).toArray())} * pow(max(1.0 - far / ${reach.toFixed(1)}, 0.0), 2.0) * (0.3 + 0.7 * max(dot(facing, to / far), 0.0));
         }`).join('\n')}
-        float lit = ${pose.vertex ? 'max(smoothstep(-0.45, 1.0, dot(facing, toLamp)), 0.62)' : 'smoothstep(-0.45, 1.0, dot(facing, toLamp))'};
+        float lit = max(smoothstep(-0.45, 1.0, dot(facing, toLamp)), ${(pose.lit ?? 0).toFixed(2)});
         // A little warm light goes where you go, a step in front of your face.
         vec3 toMe = me + vec3(0.9, 1.5, 0.9) - place;
         lamplight += vec3(1.0, 0.74, 0.46) * 0.42 * smoothstep(3.4, 0.6, length(toMe)) * max(dot(facing, normalize(toMe)), 0.0);
@@ -257,7 +269,7 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
         reflectedLight.directSpecular *= moon;`,
       )
   }
-  m.customProgramCacheKey = () => `paint${sway}${wood}${!!melt}${veil}${hinged}${!!pose.vertex}${tinted}`
+  m.customProgramCacheKey = () => `paint${sway}${wood}${!!melt}${veil}${hinged}${pose.name}${tinted}`
   return m
 }
 

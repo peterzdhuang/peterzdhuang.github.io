@@ -1,6 +1,6 @@
 // Low-poly kit. Everything in town is made from these few shapes.
 // A shape is plain numbers: p = points, n = normals, i = triangles.
-import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, ShapeUtils, Vector2, Vector3 } from 'three'
 
 const TAU = Math.PI * 2
 // Phones show the city smaller and draw it with less power, so round things get fewer sides there.
@@ -8,7 +8,7 @@ export const phone = !!globalThis.screen && Math.min(screen.width, screen.height
 const few = (n) => (phone && n > 8 ? Math.max(8, Math.round(n * 0.62)) : n)
 
 // What a thing is made of. paint() in look.js draws each of them its own way.
-const stuff = { plastic: 0, painted: 1, wood: 2, felt: 3, card: 4, tin: 5, mat: 6, bricks: 7, blocks: 8, up: 9, deep: 10 }
+const stuff = { plastic: 0, painted: 1, wood: 2, felt: 3, card: 4, tin: 5, mat: 6, bricks: 7, blocks: 8, up: 9, deep: 10, puzzle: 11 }
 
 // Same numbers on every visit, so the town never changes between loads.
 export function random(seed) {
@@ -336,6 +336,25 @@ export function folds(faces, thick = 0.02) {
   return s
 }
 
+// Any flat outline (counter-clockwise), sawn out of a board. The faces and the edge are two shapes, so the edge can stay bare.
+export function sawn(points, depth, b = 0.02) {
+  const faces = shape(), edge = shape(), n = points.length
+  const out = points.map((_, i) => {
+    const [a, c] = [points[(i + n - 1) % n], points[(i + 1) % n]], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1
+    return [(c[1] - a[1]) / l, (a[0] - c[0]) / l]
+  })
+  const cuts = ShapeUtils.triangulateShape(points.map((q) => new Vector2(...q)), [])
+  const rims = [1, -1].map((z) => {
+    const cap = points.map(([x, y], i) => faces.put(x - out[i][0] * b, y - out[i][1] * b, (z * depth) / 2, 0, 0, z))
+    for (const t of cuts) faces.tri(...t.map((i) => cap[i]))
+    const rim = (s) => points.map(([x, y], i) => s.put(x, y, z * (depth / 2 - b), ...out[i], 0)), soft = rim(faces)
+    for (let i = 0; i < n; i++) faces.quad(cap[i], cap[(i + 1) % n], soft[(i + 1) % n], soft[i])
+    return rim(edge)
+  })
+  for (let i = 0; i < n; i++) edge.quad(rims[0][i], rims[0][(i + 1) % n], rims[1][(i + 1) % n], rims[1][i])
+  return { faces, edge }
+}
+
 // A pom-pom: a ball full of short threads that stick out on all sides, dark inside and pale at the tips.
 export function pompom(r, n = 150, long = 0.16, seed = 1) {
   const s = ball(r * 0.88, r * 0.86, r * 0.88, 10), g = random(seed)
@@ -546,6 +565,12 @@ export class Parts {
 
   folds(faces, at, color, o = {}) {
     return this.add(folds(faces, o.thick), at, color, o)
+  }
+
+  // Painted on both faces, with an edge of its own.
+  sawn(points, depth, at, color, { edge, ...o } = {}) {
+    const board = sawn(points, depth, o.b)
+    return this.add(board.faces, at, color, o).add(board.edge, at, edge ?? color, edge ? { ...o, of: 'wood', rough: 0.7, tint: false } : o)
   }
 
   pompom(r, at, color, o = {}) {

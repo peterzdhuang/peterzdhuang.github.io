@@ -119,8 +119,8 @@ export function raise(scene, power) {
       // The plinth and the step at the door always show.
       dimmer.value = power.street
       place(bases, 0, () => {
-        bases.box([w + 0.22, FLOOR, d + 0.22], [0, 0, 0], '#b9aebf', { b: 0.045, rough: 0.8 })
-        bases.box([room.gap + 0.36, 0.06, 0.62], [door, 0, d / 2 + 0.3], '#c6bccb', { b: 0.028, rough: 0.8 })
+        bases.box([w + 0.22, FLOOR, d + 0.22], [0, 0, 0], '#d9ab72', { b: 0.045, rough: 0.75, of: 'wood' })
+        bases.box([room.gap + 0.36, 0.06, 0.62], [door, 0, d / 2 + 0.3], '#ecc48e', { b: 0.028, rough: 0.75, of: 'wood' })
         room.street?.(bases, k)
       })
       dimmer.value = power.room
@@ -148,7 +148,7 @@ export function raise(scene, power) {
 
 // One door leaf, hinged at x = 0. It looks the same from both sides.
 const leaf = () => make((p) => {
-  const tint = { tint: true }
+  const tint = { tint: true, of: 'painted' }
   p.box([0.98, 1.5, 0.07], [0.49, 0, 0], '#fff', { b: 0.03, ...tint })
   for (const s of [-1, 1]) {
     p.box([0.66, 0.5, 0.03], [0.49, 0.13, s * 0.035], '#dddddd', { b: 0.013, ...tint })
