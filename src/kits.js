@@ -195,7 +195,7 @@ const kits = {
     }
     set(p, 'plant', u(k.long - 0.3), 0, s(0.35), { tone: second })
     set(p, 'shrub', u(0.35), 0, s(k.deep - 0.4), { tone: main })
-    sideWall(p, k, () => (picture(p, k.far * -(k.deep / 2 - 2.65), 1.05, 0.56, 0.44, v + 1), picture(p, k.far * -(k.deep / 2 - 3.6), 1.15, 0.36, 0.4, v)))
+    sideWall(p, k, () => (picture(p, k.far * -(k.deep / 2 - 2.65), 1.05, 0.56, 0.44, v + 1), k.deep > 4.2 && picture(p, k.far * -(k.deep / 2 - 3.6), 1.15, 0.36, 0.4, v)))
     k.guest(p, u(n - 0.9), s(0.68), 0, { outfit: 'seller', say: noodles ? 'One bowl, extra noodles. Careful, it is hot.' : 'One flat white for the person in the hoodie?' })
   },
 
@@ -308,11 +308,21 @@ const skins = {
     return top + 0.17
   },
   // A tin for biscuits: round corners, rolled rims, and a lid that bulges.
-  tin: (p, { w, d, far, upper, top, wall, trim, accent }) => {
+  tin: (p, { w, d, far, upper, top, wall, accent }) => {
     p.box([w, top, d], [0, 0, 0], wall, { b: 0.34, ...tin })
     for (const [y, out, h, tone] of [[0, 0.06, 0.12, gold], [upper - 0.06, 0.03, 0.09, gold], [top - 0.34, 0.1, 0.12, gold]]) p.box([w + out * 2, h, d + out * 2], [0, y, 0], tone, { b: h * 0.45, ...tin })
     p.box([w + 0.12, 0.62, d + 0.12], [0, top - 0.28, 0], accent, { b: 0.28, ...tin })
-    p.box([w - 0.7, 0.12, d - 0.7], [0, top + 0.28, 0], trim, { b: 0.06, ...tin })
+    // Its lid is printed: a line all around, and a flower in every corner.
+    const print = { b: 0, ...tin }, [a, b, lid] = [w / 2 - 0.6, d / 2 - 0.6, top + 0.395]
+    p.box([w - 0.7, 0.12, d - 0.7], [0, top + 0.28, 0], '#ffe3a6', { b: 0.06, ...tin })
+    for (const s of [-1, 1]) {
+      p.box([a * 2 + 0.07, 0.012, 0.07], [0, lid, s * b], wall, print), p.box([0.07, 0.012, b * 2], [s * a, lid, 0], wall, print)
+      for (const t of [-1, 1]) {
+        const [x, z] = [s * (a - 0.4), t * (b - 0.4)]
+        for (let i = 0; i < 5; i++) p.cyl([0.12, 0.12, 0.012], [x + Math.cos(i * 1.257) * 0.17, lid, z + Math.sin(i * 1.257) * 0.17], '#e2483f', { seg: 12, ...print })
+        p.cyl([0.1, 0.1, 0.018], [x, lid, z], accent, { seg: 12, ...print })
+      }
+    }
     faces(p, w, d, far, (long, front) => {
       // Printed on: a window, dots, and flowers.
       const n = front ? 3 : 4
@@ -373,7 +383,7 @@ const skins = {
     p.box([w, 0.5, 0.12], [0, top + rise - 0.04, 0], accent, waxed)
     for (let i = 0; i < 9; i++) p.box([0.03, 0.36, 0.13], [-x + 0.2 + (i * (w - 0.4)) / 8, top + rise + 0.03, 0], wall, { b: 0 })
     const lean = Math.atan2(z, rise)
-    p.text('MILK', 0.72, [0.28, top + 0.3 * rise, z * 0.7 + 0.05], accent, { fat: 0.24, rot: [-lean, 0, 0] })
+    p.text('MILK', 0.68, [0.44, top + 0.3 * rise, z * 0.7 + 0.04], accent, { fat: 0.18, gap: 0.64, rot: [-lean, 0, 0] })
     p.at([-x + 0.52, top + rise * 0.5, z * 0.5], [PI / 2 - lean, 0, 0], () => (p.cyl([0.36, 0.36, 0.1], [0, 0.02, 0], '#fbf4e8', { seg: 20, b: 0.02 }), p.cyl([0.3, 0.3, 0.34], [0, 0.1, 0], '#e2483f', { seg: 20, b: 0.05, rough: 0.25 })))
     return top
   },

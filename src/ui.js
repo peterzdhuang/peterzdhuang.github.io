@@ -3,6 +3,11 @@ const $ = (id) => document.getElementById(id)
 const sign = $('sign'), card = $('card')
 export const touch = matchMedia('(pointer: coarse)').matches
 
+// The name on top, letter by letter.
+const name = document.querySelector('h1')
+name.setAttribute('aria-label', name.textContent)
+name.innerHTML = [...name.textContent].map((letter) => `<span aria-hidden="true">${letter}</span>`).join('')
+
 let near = null
 
 export function setNear(place) {

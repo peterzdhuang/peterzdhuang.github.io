@@ -166,7 +166,7 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { marks, wind, hero, me, stage, hush, cut, clearing: clear, lampMap: lampLight.map, lampAim: lampLight.aim })
     if (melt) s.uniforms.melt = melt
-    const foot = sway ? 'varying vec3 foot; // where a tree stands, so all of it opens or nothing' : ''
+    const foot = sway ? 'varying vec3 foot, root; // where a tree stands, for the camera and in the city, so all of it opens or nothing' : ''
     s.vertexShader = `uniform float wind;\nvarying vec3 spot, place;\n${foot}\n${tinted ? 'attribute vec3 tint;' : ''}\n${pose.pars ?? ''}\n${s.vertexShader}`
       .replace('#include <color_vertex>', `#include <color_vertex>\n${tinted ? 'if (vColor.a < 0.0) vColor = vec4(vColor.rgb * tint, -vColor.a);' : ''}\n${pose.color ?? ''}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${pose.normal ?? ''}`)
@@ -176,8 +176,9 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
         spot = position;
         ${pose.vertex ?? ''}
         ${sway ? `foot = (modelViewMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 1.0)).xyz;
-        vec2 root = instanceMatrix[3].xz;
-        float gust = sin(wind * 1.4 + root.x * 0.5 + root.y * 0.7) + 0.5 * sin(wind * 2.9 + root.x * 1.7);
+        root = (modelMatrix * instanceMatrix * vec4(0.0, 1.3, 0.0, 1.0)).xyz;
+        vec2 own = instanceMatrix[3].xz;
+        float gust = sin(wind * 1.4 + own.x * 0.5 + own.y * 0.7) + 0.5 * sin(wind * 2.9 + own.x * 1.7);
         transformed.xz += vec2(gust, gust * 0.4) * ${sway.toFixed(4)} * position.y * position.y;` : ''}`,
       )
       .replace(
@@ -205,17 +206,15 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
         ${melt ? 'if (place.y > melt + fizz() * 0.6) discard;' : ''}
         ${veil ? `vec3 ray = normalize(hero.xyz), off = -vViewPosition - ray * dot(-vViewPosition, ray);
         // The hole is small in things right in front of you and ends just over your head, so a name above a door stays whole.
-        float gap = length(hero.xyz) - dot(${sway ? 'foot' : '-vViewPosition'}, ray), wide = hero.w * ${sway ? veil.toFixed(2) : `min(${veil.toFixed(2)}, max(0.3, 0.15 + gap * 0.3))`};
+        float gap = length(hero.xyz) - dot(${sway ? 'foot' : '-vViewPosition'}, ray), wide = hero.w * ${sway ? veil.toFixed(2) : `min(${veil.toFixed(2)}, max(0.3, 0.15 + gap * 0.3))`}${hinged ? '' : ' * (1.0 - clearing)'};
         if (off.y > 0.0) off.y *= max(wide / 0.85, 1.0);
-        if (gap > 0.5 && fizz() > smoothstep(wide * 0.84, wide * 0.92, length(off))) discard;` : ''}
+        if (gap > 0.5 && wide > 0.05 && fizz() > smoothstep(wide * 0.84, wide * 0.92, length(off))) discard;` : ''}
         ${veil && !hinged ? `if (clearing > fizz()) {
-          // Follows your look further down, and finds out if it goes into the room.
-          vec3 way = place - cameraPosition;
-          for (int i = 0; i < 4; i++) {
-            float y = 0.2 + float(i) * 0.65;
-            vec2 at = cameraPosition.xz + way.xz * (y - cameraPosition.y) / way.y;
-            if (place.y > y + 0.05 && at.x > cut.x && at.x < cut.y && at.y > cut.z && at.y < cut.w) discard;
-          }
+          // Follows your look on, down to the floor, and finds out if it passes through the room. A tree goes as a whole.
+          vec3 at = ${sway ? 'root' : 'place'}, way = (at - cameraPosition) / (at.y - cameraPosition.y);
+          vec2 high = cameraPosition.xz + way.xz * (min(at.y, 2.2) - 0.05 - cameraPosition.y), path = cameraPosition.xz + way.xz * (0.2 - cameraPosition.y) - high;
+          vec2 s = (cut.xz - ${sway ? '0.7' : '0.0'} - high) / path, t = (cut.yw + ${sway ? '0.7' : '0.0'} - high) / path, enter = min(s, t), leave = max(s, t);
+          if (at.y > 0.25 && max(max(enter.x, enter.y), 0.0) < min(min(leave.x, leave.y), 1.0)) discard;
         }` : ''}`,
       )
       .replace(

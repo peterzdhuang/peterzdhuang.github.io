@@ -21,7 +21,7 @@ import { Walker } from './walker.js'
 import { floorAt, survey } from './world.js'
 
 const canvas = document.getElementById('town')
-const { clamp, lerp, smootherstep } = MathUtils
+const { lerp, smootherstep } = MathUtils
 // How strong the lamps are along the streets, in the market and in rooms.
 const bright = { street: 0.45, market: 0.42, room: 1.3 }
 
@@ -95,7 +95,7 @@ function start() {
   const views = {
     far: { lens: 20, down: 29, high: 82, wide: 104 },
     walk: { lens: 60, down: 32, high: 15, wide: 10, lead: 2.4 },
-    inside: { lens: 46, down: 42, high: 12, wide: 8.6, lead: 0.3 },
+    inside: { lens: 56, down: 36, high: 12, wide: 8.6, lead: 0.9 },
   }
   const camera = new PerspectiveCamera(20, 1, 1, 200)
   const slope = Math.PI / 4, back = new Vector3()
@@ -140,10 +140,9 @@ function start() {
 
   function frame() {
     const k = smootherstep(close, 0, 1)
-    // Near the edge of the rug the view stays over the city, but shows some of the room.
     // A phone sees less of the room, so there the opening looks a little to the right, where the bear sits.
     const aside = camera.aspect < 0.7 ? 3.5 : 0
-    const [x, z] = [lerp(aside - 9, clamp(focus.x, -24, 24), k), lerp(-9 - aside, clamp(focus.z, -16, 14), k)]
+    const [x, z] = [lerp(aside - 9, focus.x, k), lerp(-9 - aside, focus.z, k)]
     const [lens, down, high, wide, lead] = ['lens', 'down', 'high', 'wide', 'lead'].map((key) => lerp(views.walk[key], views.inside[key], inner))
     // On a narrow screen the picture is taken from farther away, and more of it is sharp.
     const away = Math.min(330, reach(views.far)), near = reach({ lens, high, wide })

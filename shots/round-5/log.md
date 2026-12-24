@@ -15,6 +15,7 @@ I judge each step myself, against the references in `docs/style/refs-v5/NOTES.md
 | 3 | Streets, market, cars and people are toys, and the camera comes close | 9 | 8 | 6 | 7 | 8 | 8 | 8 | 60 (198) | 233 kB | pass | yes |
 | 4 | Rooms like a doll's house, and the toys come alive | 9 | 8 | 8 | 8 | 8 | 9 | 8 | 60 (215) | 238 kB | pass | yes |
 | 5 | Shiny plastic mirrors the window, and the camera sees more of the bedroom | 9 | 9 | 8 | 9 | 9 | 9 | 8 | 60 (207) | 238 kB | pass | yes |
+| 6 | Signs, buttons and cards are toys too, and rooms sit in the bedroom | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 60 (201) | 239 kB | pass | yes |
 
 ## Notes
 
@@ -39,3 +40,11 @@ Hair, cups and roofs now mirror the six panes of the window. On the floor boards
 Two bugs showed up. A waiting car could pin you to a wall, and then a clicked walk ended too early: 1 trip in 40 before, none in 1,800 simulated trips now.
 And with the lower camera the end-to-end test failed once, because a worker stood so close to the PCL door that the sign offered a chat instead of the door. The worker moved, the test did not change.
 Weak spot: the signs and buttons on top of the city still look like a normal web page.
+
+**6.** What lies on top of the city is a toy now, too: your name is magnet letters, hints are torn paper tape, signs are wooden blocks, chats are felt patches,
+and a card is the back of a toy box with a hole to hang it up. The words on the cards did not change.
+Rooms sit in the bedroom as well. The view inside is lower and wider, so the floor and the toy chest show behind the walls, and neighbours are cut exactly along the room, so nothing hangs in front of it.
+The view now follows you to every edge of the rug. Before, the closer camera lost you in the south-east corner. Out there you now see the bunny slippers, the train track and the big blocks.
+Weak spot: all of this was only looked at in Chromium on one fast Mac. Real phones, Safari, Firefox and slow laptops are not tested.
+
+**The loop stops here:** C1 is 9 on two steps in a row.
