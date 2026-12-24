@@ -72,7 +72,7 @@ export function locals(crowd, seats) {
   circle(19.7, 15.2, 1.1, { outfit: 'pony', cloth: '#e2604c', say: 'Three moves, then I fell. The mat is very soft.' }, { outfit: 'hoodie', cloth: '#5fb0b0' })
 
   // ---- Between the towers.
-  crowd.add({ x: -7.15, z: -12.0, turn: 0.4, outfit: 'helmet', cloth: '#4f86c8', talk: 1, say: 'Helmet on, please! The crane is new here.' })
+  crowd.add({ x: -4.4, z: -12.0, turn: 0.4, outfit: 'helmet', cloth: '#4f86c8', talk: 1, say: 'Helmet on, please! The crane is new here.' })
   circle(-22.6, -11.75, 1.2, { outfit: 'phone', cloth: '#9a7ac8', say: 'Piko Digital was a remote job. That is why the office looks so cosy.' })
   circle(3.5, -11.95, 1.2, { outfit: 'beanie', cloth: '#f08a4a', say: 'There is a big red button in the Confluent tower. Of course I pressed it.' }, { outfit: 'glasses', cloth: '#5f70c0' })
   circle(17.2, -11.85, 1.2, { outfit: 'cap', cloth: '#6fb07a', say: 'Two robots work in that tower. One checks the runbooks, the other one runs them.' }, { outfit: 'long', cloth: '#f09ab0' })

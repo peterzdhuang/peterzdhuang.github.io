@@ -8,7 +8,7 @@ import { paint } from './look.js'
 import { rooms } from './rooms.js'
 import { Parts, random, sheet } from './shapes.js'
 import { button, cap, pawn, pencil, pin, reel, stick, thimble, windKey } from './things.js'
-import { block, body, curb, disc, half, inMarket, lane, river, streets, toSolid } from './world.js'
+import { block, curb, disc, fromCar, half, inMarket, lane, river, streets, toSolid } from './world.js'
 
 const PI = Math.PI
 const r = random(42)
@@ -313,13 +313,13 @@ export function street(scene) {
   const dodge = (p) => {
     for (const c of cars) {
       const [sin, cos] = [Math.sin(c.turn), Math.cos(c.turn)]
-      const [dx, dz] = [p.x - c.x, p.z - c.z]
-      let along = dx * sin + dz * cos, beside = dx * cos - dz * sin
-      const [end, side] = [(c.big ? 1.24 : 1.03) + body - Math.abs(along), 0.53 + body - Math.abs(beside)]
+      let [along, beside, end, side] = fromCar(c, p)
       if (end <= 0 || side <= 0) continue
-      const slip = c.v < 0.5 || along < 0 ? 0.8 : 0
+      const stands = c.v < 0.5, slip = stands || along < 0 ? 0.8 : 0
       const bumper = end < side && (slip || side > 0.3)
-      along += (bumper ? end : side * slip) * (along < 0 ? -1 : 1)
+      // Along one that stands still you slip the way you are walking, so it never pins you to a wall.
+      const step = old ? (p.x - old.x) * sin + (p.z - old.z) * cos : 0
+      along += (bumper ? end : side * slip) * Math.sign(!bumper && stands && Math.abs(step) > 0.01 ? step : along || 1)
       beside += (bumper ? end * slip : side) * (beside < 0 ? -1 : 1)
       p.x = c.x + along * sin + beside * cos
       p.z = c.z + along * cos - beside * sin

@@ -14,6 +14,7 @@ I judge each step myself, against the references in `docs/style/refs-v5/NOTES.md
 | 2 | All 20 houses are real toys, warm light from the hall | 9 | 5 | 4 | 4 | 6 | 6 | 7 | 60 (224) | 227 kB | pass | yes |
 | 3 | Streets, market, cars and people are toys, and the camera comes close | 9 | 8 | 6 | 7 | 8 | 8 | 8 | 60 (198) | 233 kB | pass | yes |
 | 4 | Rooms like a doll's house, and the toys come alive | 9 | 8 | 8 | 8 | 8 | 9 | 8 | 60 (215) | 238 kB | pass | yes |
+| 5 | Shiny plastic mirrors the window, and the camera sees more of the bedroom | 9 | 9 | 8 | 9 | 9 | 9 | 8 | 60 (207) | 238 kB | pass | yes |
 
 ## Notes
 
@@ -32,3 +33,9 @@ Weak spots: the rooms still have normal furniture, and on a phone the top of the
 The toys are awake: the bear waves and looks at you, a tin robot marches, a rabbit pops out of the chest, dominoes fall and stand up again, the name blocks hop, a crayon draws by itself,
 marbles roll down the Confluent tower, boats rock, and a big golden key turns on the roof of Peter's house. Phones now see more of the city sharp.
 Weak spot: next to the references, plastic up close looks too dull. Real toys show small sharp reflections of the window. That is why C1 stays at 8.
+
+**5.** The camera did more than the shine. It now looks down at 32 degrees instead of 38, through a 60 degree lens, so the quilt, the toy chest and the nightlight stand behind every street.
+Hair, cups and roofs now mirror the six panes of the window. On the floor boards this looked like fog, so there it is only a hint.
+Two bugs showed up. A waiting car could pin you to a wall, and then a clicked walk ended too early: 1 trip in 40 before, none in 1,800 simulated trips now.
+And with the lower camera the end-to-end test failed once, because a worker stood so close to the PCL door that the sign offered a chat instead of the door. The worker moved, the test did not change.
+Weak spot: the signs and buttons on top of the city still look like a normal web page.

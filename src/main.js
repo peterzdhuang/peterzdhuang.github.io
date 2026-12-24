@@ -68,7 +68,7 @@ function start() {
   locals(crowd, seats)
   for (const room of rooms) for (const who of room.people) crowd.add(who)
   crowd.build(scene)
-  const walker = new Walker(you)
+  const walker = new Walker(you, cars.cars.filter((c) => c.lap))
   survey(walker.at)
   const homes = new Homes(scene)
   const shades = new Shades(scene, 160, 0.5)
@@ -94,7 +94,7 @@ function start() {
   // Every view has its lens and its slope in degrees, the steps that fit in from bottom to top and from side to side, and how far up it looks past you.
   const views = {
     far: { lens: 20, down: 29, high: 82, wide: 104 },
-    walk: { lens: 56, down: 38, high: 15, wide: 10, lead: 2.5 },
+    walk: { lens: 60, down: 32, high: 15, wide: 10, lead: 2.4 },
     inside: { lens: 46, down: 42, high: 12, wide: 8.6, lead: 0.3 },
   }
   const camera = new PerspectiveCamera(20, 1, 1, 200)

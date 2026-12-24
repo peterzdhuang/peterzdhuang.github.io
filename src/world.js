@@ -93,8 +93,8 @@ const spot = (i) => ({ x: ((i % cols) + 0.5) * cell - half.x, z: (Math.floor(i /
 const index = (x, z) =>
   Math.max(0, Math.min(lines - 1, Math.floor((z + half.z) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((x + half.x) / cell)))
 let free
-// What a step on each spot costs. Ways keep to the sidewalks and cross a road straight, out of the lanes of the cars.
-const onRoad = (x, z) => !inMarket(x, z) && (streets.across.some((c) => Math.abs(z - c) < lane) || (z < 19 && streets.down.some((c) => Math.abs(x - c) < lane)))
+// What a step on each spot costs. Ways keep to the sidewalks, a little away from the curb, and cross a road straight, out of the lanes of the cars.
+const onRoad = (x, z) => !inMarket(x, z) && (streets.across.some((c) => Math.abs(z - c) < lane + 0.12) || (z < 19 && streets.down.some((c) => Math.abs(x - c) < lane + 0.12)))
 const toll = Float32Array.from({ length: cols * lines }, (_, i) => (onRoad(spot(i).x, spot(i).z) ? 3 : 1))
 // home: a spot on the street. Only spots you can reach from there count as free, not corners closed off by trees.
 export function survey(home) {
@@ -142,8 +142,25 @@ const nearestFree = (p) => {
   return best
 }
 
+// Where a walker at p is, seen from a car: how far ahead of its middle and how far to its side,
+// then how deep the walker is in its front or back, and in its side. Below zero is outside.
+export function fromCar({ x, z, turn, big }, p) {
+  const [dx, dz, sin, cos] = [p.x - x, p.z - z, Math.sin(turn), Math.cos(turn)]
+  const along = dx * sin + dz * cos, beside = dx * cos - dz * sin
+  return [along, beside, (big ? 1.24 : 1.03) + body - Math.abs(along), 0.53 + body - Math.abs(beside)]
+}
+
+// The way from here to there, around these cars as they are right now.
+export function route(from, to, cars = []) {
+  const map = free
+  free = map.map((ok, i) => ok && !cars.some((c) => fromCar(c, spot(i)).slice(2).every((deep) => deep > 0)))
+  const way = find(from, to)
+  free = map
+  return way
+}
+
 // Spreads out from the goal until it meets the start, then walks back downhill.
-export function route(from, to) {
+function find(from, to) {
   const goalFree = free[index(to.x, to.z)]
   const goal = goalFree ? index(to.x, to.z) : nearestFree(to)
   const start = free[index(from.x, from.z)] ? index(from.x, from.z) : nearestFree(from)

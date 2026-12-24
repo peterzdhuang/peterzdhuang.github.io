@@ -178,7 +178,7 @@ const kits = {
     }
     // Back bar: shelves with cups, the machine and a menu.
     set(p, 'counter', u(0.5), 0, s(0.24), { tone: main, size: 0.96 })
-    if (noodles) set(p, 'stove', u(1.36), 0, s(0.26), { tone: cream })
+    if (noodles) set(p, 'stove', u(1.36), 0, s(0.21), { tone: cream })
     else set(p, 'coffee', u(0.5), 0.68, s(0.24), { tone: '#d8503f', firm: false })
     backWall(p, k, () => {
       shelfBoard(p, u(0.62), 1.28, 1.05, () => { for (let i = 0; i < 6; i++) p.cyl([0.05, 0.06, 0.12], [-0.4 + i * 0.16, 0, 0], [cream, main, second][i % 3], { seg: 10, b: 0.02 }) })

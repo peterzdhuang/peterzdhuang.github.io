@@ -37,7 +37,8 @@ export const wind = { value: 0 }
 // The light in the room: a clear night outside the window, a nightlight in the corner, and small warm lamps all over the city.
 export const mood = {
   sun: '#d3dcff', strength: 1.75, from: [-13, 18, 9], soft: 4, // the moon
-  wall: -45, bars: [17, 25], // the wall it shines through, and how far apart the bars of the window are
+  wall: -45, bars: [17, 25], // the wall it shines through, and how far apart the shadows of the window's bars are
+  window: { at: [13, 33], half: [13, 16.5] }, // the middle of the window on that wall (z, y), and half of its width and height
   // The big lamps of the room: the nightlight, and the hall behind you, whose door is open a little.
   night: [{ at: [-37, 4, -29], tone: '#ffae5c', power: 1.5, reach: 44 }, { at: [46, 34, 40], tone: '#ffcf96', power: 1.4, reach: 120 }],
   sky: '#6b7ab0', rim: '#80709e', floor: '#3a2e48', fill: 0.8,
@@ -161,7 +162,7 @@ const surfaces = `
 // Things with a veil also open up in front of the room you are in, as far as `clear` says, unless they are its own doors (`hinged`).
 export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hinged = false, pose = {}, tinted = false, ...options } = {}) {
   const m = new MeshStandardMaterial({ vertexColors: true, ...options })
-  const { lamps, shine, sheen, from, wall, bars } = mood
+  const { lamps, shine, sheen, from, wall, bars, window } = mood
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { marks, wind, hero, me, stage, hush, cut, clearing: clear, lampMap: lampLight.map, lampAim: lampLight.aim })
     if (melt) s.uniforms.melt = melt
@@ -251,10 +252,20 @@ export function paint({ sway = 0, wood = 0, melt, veil = 0, clear = clearing, hi
         vec3 toMe = me + vec3(0.9, 1.5, 0.9) - place;
         lamplight += vec3(1.0, 0.74, 0.46) * 0.42 * smoothstep(3.4, 0.6, length(toMe)) * max(dot(facing, normalize(toMe)), 0.0);
         // Plastic: a soft spot of the nearest lamp on round parts, and a pale sheen where a shape turns away from you.
-        float gloss = pow(max(dot(facing, normalize(toLamp + toEye)), 0.0), mix(70.0, 12.0, roughnessFactor)) * (1.0 - roughnessFactor) * 0.42;
+        float gloss = pow(max(dot(facing, normalize(toLamp + toEye)), 0.0), mix(110.0, 8.0, roughnessFactor)) * (1.0 - roughnessFactor) * 0.75;
         float edge = pow(1.0 - max(dot(facing, toEye), 0.0), 3.0);
+        // Shiny things mirror the window: six pale panes with bars between them. The duller they are, the softer it gets.
+        vec3 bounce = reflect(-toEye, facing);
+        float mirror = 0.0;
+        if (bounce.x < -0.02 && roughnessFactor < 0.55) {
+          float way = (${wall.toFixed(1)} - place.x) / bounce.x, soft = 0.4 + roughnessFactor * roughnessFactor * way * 0.55;
+          vec2 hit = abs(vec2(place.z + bounce.z * way, place.y + bounce.y * way) - vec2(${window.at.map((n) => n.toFixed(1)).join()})), size = vec2(${window.half.map((n) => n.toFixed(1)).join()});
+          vec2 pane = smoothstep(size + soft, size - soft, hit);
+          mirror = pane.x * pane.y * mix(smoothstep(0.1, 1.5, min(hit.x, abs(hit.y - size.y / 3.0))), 0.85, min(soft * 0.3, 1.0)) * smoothstep(0.55, 0.2, roughnessFactor)${wood ? ' * 0.12' : ''}; // floor boards are worn, so there it is only a hint
+        }
         totalEmissiveRadiance += (lamplight * (diffuseColor.rgb * lit + gloss + edge * 0.1) + diffuseColor.rgb * max(rough - 1.03, 0.0) * ${shine.toFixed(2)}) * ${spill('place')}
           + night * diffuseColor.rgb * hush
+          + vec3(0.62, 0.76, 1.0) * mirror * (0.55 + edge * 1.5)
           + ${vec(sheen)} * edge * (diffuseColor.rgb + 0.06) * (kind == 3.0 ? 1.8 : 1.0);`,
       )
       .replace(

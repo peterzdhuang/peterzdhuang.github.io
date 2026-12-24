@@ -5,9 +5,10 @@ import { fits, floorAt, route, slide } from './world.js'
 const SPEED = 5.6
 
 export class Walker {
-  // toy: the person in the crowd that is you, see people.js.
-  constructor(toy) {
+  // toy: the person in the crowd that is you, see people.js. cars: the ones that drive, see street.js.
+  constructor(toy, cars) {
     this.toy = toy
+    this.cars = cars
     this.at = new Vector3(toy.x, floorAt(toy.x, toy.z), toy.z)
     this.way = []
     this.best = Infinity // how close you came to the next spot of your way
@@ -18,6 +19,7 @@ export class Walker {
   goTo(spot) {
     this.way = route(this.at, spot)
     this.best = Infinity
+    this.tries = 6 // how often you may look for a new way before you give up
   }
 
   // push: {x, z} from the keys, or nothing to follow the clicked route.
@@ -31,8 +33,14 @@ export class Walker {
       room = Math.hypot(dx, dz)
       if (room < this.best - 0.01) (this.best = room), (this.idle = 0)
       else this.idle += dt
-      // On to the next spot when you are there, or when you cannot get any closer, say because a car stands on it.
-      if (room < 0.05 || this.idle > 0.5) this.way.shift(), (this.best = Infinity)
+      // On to the next spot when you are there, or as good as there. When a car holds you, you look for a way around it.
+      if (room < 0.05 || (this.idle > 0.5 && room < 0.5)) this.way.shift(), (this.best = Infinity), (this.tries = 6)
+      else if (this.idle > 0.5) {
+        const around = route(this.at, this.way.at(-1), this.cars)
+        this.way = this.tries-- ? (around.length ? around : this.way) : []
+        this.best = Infinity
+        this.idle = 0
+      }
     }
     const l = Math.hypot(dx, dz)
     const from = { x: this.at.x, z: this.at.z }
